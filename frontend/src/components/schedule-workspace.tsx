@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 
 type Block = { id: string; title: string; area: string; start: string; end: string; explanation: string; priority_explanation?: string | null; recovery_minutes?: number };
 type Version = { id: number; parent_id: number | null; state: string;
-  request: { horizon: { start: string; end: string }; items: { id: string; minutes: number; required: boolean }[] };
+  request: { horizon: { start: string; end: string }; movable_fixed_ids?: string[];
+    items: { id: string; minutes: number; required: boolean; fixed_start?: string | null }[] };
   result: { blocks: Block[]; unplanned: string[]; explanation: string; advice?: { explanation: string } } };
 type Placement = { id: string; start: string };
 type InputItem = { id: string; title: string; area: string; minutes: number; priority?: number;
@@ -13,8 +14,8 @@ type InputItem = { id: string; title: string; area: string; minutes: number; pri
 type InputWindow = { start: string; end: string };
 type InputData = { items: InputItem[]; availability: InputWindow[]; horizon: InputWindow; movable_fixed_ids: string[];
   daily_flexible_minutes: number; ai_advice: boolean };
-const field = "rounded border border-slate-300 bg-white px-2 py-1 text-sm";
-const btn = "rounded border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50";
+const field = "ui-field";
+const btn = "ui-button";
 function local(d: Date) {
   return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-")
     + "T" + String(d.getHours()).padStart(2,"0") + ":" + String(Math.floor(d.getMinutes()/5)*5).padStart(2,"0");
@@ -124,9 +125,9 @@ export function ScheduleWorkspace() {
       if (dates.length > 15) break;
     }
   }
-  return <section className="mt-8 space-y-5 rounded-xl border bg-white p-5">
+  return <section id="schedule-planner" className="ui-panel mt-6 space-y-5 form-stack">
     <h2 className="text-xl font-semibold">Schedule planner</h2>
-    <details open className="space-y-3 rounded border p-3">
+    <details className="workspace-details space-y-3">
       <summary className="font-semibold">Scheduling inputs</summary>
       <p className="text-sm">Edit availability, fixed commitments, tasks, deadlines, preferred windows and recovery minutes.
         Times use local five-minute increments. Fixed moves require IDs in movable_fixed_ids.</p>
@@ -188,7 +189,7 @@ export function ScheduleWorkspace() {
       <details><summary className="text-sm">Advanced inputs, preferred windows and horizon</summary>
       <textarea className={field + " block min-h-64 w-full font-mono"} value={input} onChange={e => setInput(e.target.value)}/></details>
       <button className={btn} disabled={busy} onClick={seed}>Import existing records</button>{" "}
-      <button className={btn} disabled={busy} onClick={generate}>Generate draft</button>
+      <button className={btn + " primary-action"} disabled={busy} onClick={generate}>Generate draft</button>
     </details>
     <div className="space-y-3">
       <h3 className="font-semibold">Schedule versions</h3>
@@ -196,18 +197,20 @@ export function ScheduleWorkspace() {
       {selected && <>
         <p className="text-sm">Version #{selected.id} · {selected.state} · Parent {selected.parent_id ?? "none"}</p>
         <p className="text-sm">{selected.result.explanation} {selected.result.advice?.explanation}</p>
-        {!!selected.result.unplanned.length && <p className="text-sm text-amber-800">Unplanned: {selected.result.unplanned.join(", ")}</p>}
-        <div><button className={btn} onClick={() => setView("calendar")}>Calendar</button>{" "}
-          <button className={btn} onClick={() => setView("agenda")}>Agenda</button></div>
-        {view === "calendar" && <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          {dates.map(d => <div key={d} className="space-y-2 rounded border p-2">
-            <h4 className="text-sm font-semibold">{d}</h4>
+        {!!selected.result.unplanned.length && <p className="text-sm text-warning">Unplanned: {selected.result.unplanned.join(", ")}</p>}
+        <div className="flex gap-2"><button className={btn} aria-pressed={view === "calendar"} onClick={() => setView("calendar")}>Calendar</button>
+          <button className={btn} aria-pressed={view === "agenda"} onClick={() => setView("agenda")}>Agenda</button></div>
+        {view === "calendar" && <div className="calendar-week">
+          {dates.map(d => <div key={d} className="calendar-day">
+            <h4 className="text-sm font-semibold">{new Date(d + "T12:00:00Z").toLocaleDateString(undefined, { weekday: "short", day: "numeric", timeZone: "UTC" })}</h4>
             {placements.filter(p => p.start.startsWith(d)).sort((a,b) => a.start.localeCompare(b.start)).map(p => {
               const b = blocks.find(x => x.id === p.id);
-              return <div key={p.id} className="rounded bg-slate-100 p-2 text-sm">
-                <input className={field + " w-full"} type="datetime-local" step="300" value={p.start}
-                  onChange={e => move(p.id, e.target.value)}/>
-                <div>{b?.title}</div><small>{b?.area}</small></div>;
+              const fixed = !!selected.request.items.find(t => t.id === p.id)?.fixed_start;
+              const locked = fixed && !selected.request.movable_fixed_ids?.includes(p.id);
+              return <div key={p.id} className="calendar-block">
+                <input aria-label={"Start time for " + (b?.title ?? p.id)} className="w-full" disabled={locked} type="time" step="300" value={p.start.slice(11,16)}
+                  onChange={e => move(p.id, d + "T" + e.target.value)}/>
+                <div className="mt-2 font-medium">{b?.title}</div><small className="text-muted">{fixed ? "Fixed" : "Flexible"} · {b?.area}</small></div>;
             })}
           </div>)}
         </div>}
@@ -215,11 +218,13 @@ export function ScheduleWorkspace() {
           <h4 className="font-semibold">{view === "agenda" ? "Agenda" : "Edit placements"}</h4>
           {placements.map((p, i) => {
             const b = blocks.find(x => x.id === p.id);
+            const fixed = !!selected.request.items.find(t => t.id === p.id)?.fixed_start;
+            const locked = fixed && !selected.request.movable_fixed_ids?.includes(p.id);
             return <div key={p.id} className="flex flex-wrap items-center gap-2 rounded border p-2 text-sm">
-              <span>{b?.title ?? p.id} · {b?.area}</span>
-              <input className={field} type="datetime-local" step="300" value={p.start}
+              <span>{b?.title ?? p.id} · {fixed ? "Fixed" : "Flexible"} · {b?.area}</span>
+              <input aria-label={"Start date and time for " + (b?.title ?? p.id)} className={field} disabled={locked} type="datetime-local" step="300" value={p.start}
                 onChange={e => { const next = [...placements]; next[i] = { ...p, start: e.target.value }; setPlacements(next); setConfirm(false); }}/>
-              <span className="text-slate-600">{b?.explanation} {b?.priority_explanation}
+              <span className="text-muted">{b?.explanation} {b?.priority_explanation}
                 {!!b?.recovery_minutes && " · " + b.recovery_minutes + " min recovery"}</span>
               {!selected.request.items.find(t => t.id === p.id)?.required && <button className={btn} onClick={() => {
                 setPlacements(placements.filter(x => x.id !== p.id)); setConfirm(false);
@@ -234,7 +239,7 @@ export function ScheduleWorkspace() {
         {selected.state === "draft" && <div className="space-y-2">
           <label className="block text-sm"><input type="checkbox" checked={confirm} onChange={e => setConfirm(e.target.checked)}/> Confirm decision on saved version</label>
           {!!selected.result.unplanned.length && <label className="block text-sm"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)}/> Acknowledge unplanned tasks</label>}
-          <button className={btn} disabled={busy || !confirm || changed() || (!!selected.result.unplanned.length && !ack)} onClick={() => decide("approve")}>Approve</button>{" "}
+          <button className={btn + " primary-action"} disabled={busy || !confirm || changed() || (!!selected.result.unplanned.length && !ack)} onClick={() => decide("approve")}>Approve</button>{" "}
           <button className={btn} disabled={busy || !confirm || changed()} onClick={() => decide("reject")}>Reject</button>
         </div>}
         {selected.state === "approved" && <div className="space-y-2 rounded border p-3">

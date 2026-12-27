@@ -4,8 +4,34 @@ import { useCallback, useEffect, useState } from "react";
 
 type Row = { id: number; name?: string; title?: string };
 type Version = { id: number; parent_id: number | null; state: string; proposal: Record<string, unknown> };
-const field = "rounded border border-slate-300 bg-white px-2 py-1 text-sm";
-const btn = "rounded border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50";
+const field = "ui-field";
+const btn = "ui-button";
+type SetEntry = { exercise_id: number; set_number: number; reps: number; load_kg: number | null; rpe: number | null };
+function SetEditor({ value, onChange, exercises }: { value: string; onChange: (s: string) => void; exercises: Row[] }) {
+  let entries: SetEntry[] = [];
+  try { const parsed = JSON.parse(value); if (Array.isArray(parsed)) entries = parsed; } catch { /* Advanced input may be incomplete. */ }
+  const update = (next: SetEntry[]) => onChange(JSON.stringify(next, null, 2));
+  const change = (i: number, key: keyof SetEntry, val: number | null) =>
+    update(entries.map((entry, j) => j === i ? { ...entry, [key]: val } : entry));
+  return <div className="space-y-3">
+    {entries.map((entry, i) => <div key={i} className="set-editor-row">
+      <label>Exercise<select aria-label="Exercise" value={entry.exercise_id} onChange={e => change(i, "exercise_id", Number(e.target.value))}>
+        {exercises.map(ex => <option key={ex.id} value={ex.id}>{ex.name || "Exercise #" + ex.id}</option>)}
+      </select></label>
+      {([["set_number", "Set"], ["reps", "Reps"], ["load_kg", "Load (kg)"], ["rpe", "RPE"]] as const).map(([key, label]) =>
+        <label key={key}>{label}<input type="number" min={key === "load_kg" ? 0 : 1} step={key === "load_kg" || key === "rpe" ? "any" : 1}
+          value={entry[key] ?? ""} onChange={e => change(i, key, e.target.value === "" ? null : Number(e.target.value))}/></label>)}
+      <button type="button" className={btn} onClick={() => update(entries.filter((_, j) => j !== i))}>Remove</button>
+    </div>)}
+    <button type="button" className={btn} disabled={!exercises.length} onClick={() => update([...entries, {
+      exercise_id: exercises[0].id, set_number: entries.length + 1, reps: 8, load_kg: null, rpe: null
+    }])}>Add set</button>
+    {!exercises.length && <p className="text-sm text-muted">Add an exercise in Fitness records first.</p>}
+    <details><summary className="text-sm text-muted">Advanced set JSON</summary>
+      <textarea aria-label="Actual sets (JSON)" className="mt-2 block min-h-32 w-full font-mono" value={value} onChange={e => onChange(e.target.value)}/>
+    </details>
+  </div>;
+}
 function day(offset: number) {
   const d = new Date(); d.setDate(d.getDate() + offset);
   return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
@@ -46,7 +72,7 @@ export function PlanningWorkspace({ kind }: { kind: "academic" | "fitness" }) {
   const [eventMinutes, setEventMinutes] = useState("30");
   const [attended, setAttended] = useState(true);
   const [recovery, setRecovery] = useState("");
-  const [sets, setSets] = useState('[{"exercise_id":1,"set_number":1,"reps":8,"load_kg":null,"rpe":6}]');
+  const [sets, setSets] = useState("[]");
   const [history, setHistory] = useState<unknown[]>([]);
   const load = useCallback(async () => {
     const q = "?user_id=" + encodeURIComponent(user);
@@ -109,14 +135,14 @@ export function PlanningWorkspace({ kind }: { kind: "academic" | "fitness" }) {
       await api("/planning/events/" + kind, body); await load(); setMessage("Progress recorded.");
     });
   }
-  return <section className="mt-8 space-y-5 rounded-xl border bg-white p-5">
+  return <section id="planning" className="ui-panel mt-6 space-y-5 form-stack">
     <h2 className="text-xl font-semibold">{academic ? "Study" : "Fitness"} planning</h2>
-    <div className="space-y-3 rounded border p-3">
+    <div className="inset-panel space-y-4">
       <h3 className="font-semibold">Generate a draft</h3>
-      {academic ? <div className="flex flex-wrap gap-3">
+      {academic ? <div className="field-grid">
         <label>Start <input className={field} type="date" value={start} onChange={e => setStart(e.target.value)}/></label>
         <label>Days <input className={field} type="number" min="1" max="31" value={days} onChange={e => setDays(e.target.value)}/></label>
-      </div> : <div className="space-y-2">
+      </div> : <div className="field-grid">
         <label>Goals <input className={field} value={goals} onChange={e => setGoals(e.target.value)}/></label>
         <label>Experience <select className={field} value={experience} onChange={e => setExperience(e.target.value)}>
           {["beginner","intermediate","advanced"].map(x => <option key={x}>{x}</option>)}</select></label>
@@ -129,7 +155,7 @@ export function PlanningWorkspace({ kind }: { kind: "academic" | "fitness" }) {
         <label className="block text-sm"><input type="checkbox" checked={reviewed} onChange={e => setReviewed(e.target.checked)}/> I reviewed restrictions and permitted exercises</label>
       </div>}
       <label className="block text-sm">{academic ? "Available minutes per day" : "Maximum minutes per workout"} <input className={field} type="number" value={minutes} onChange={e => setMinutes(e.target.value)}/></label>
-      <button className={btn} disabled={busy || (academic ? Number(days) > 31 : !allowed.length || !goals)} onClick={generate}>
+      <button className={btn + " primary-action"} disabled={busy || (academic ? Number(days) > 31 : !allowed.length || !goals)} onClick={generate}>
         {selected ? "Generate adaptation from selected version" : "Generate proposal"}</button>
     </div>
     <div className="space-y-2">
@@ -147,11 +173,11 @@ export function PlanningWorkspace({ kind }: { kind: "academic" | "fitness" }) {
         </div>}
       </div>}
     </div>
-    <div className="space-y-2 rounded border p-3">
-      <h3 className="font-semibold">Record actual progress</h3>
+    <div id="record-progress" className="section-rule space-y-3">
+      <h3 className="text-lg font-semibold">Record actual progress</h3>
       <label>Date <input className={field} type="date" value={eventDay} onChange={e => setEventDay(e.target.value)}/></label>
       {academic ? <>
-        <label className="block">Topic <select className={field} value={item} onChange={e => setItem(e.target.value)}>
+        <label className="block">Topic <select aria-label="Topic" className={field} value={item} onChange={e => setItem(e.target.value)}>
           <option value="">Select topic</option>{rows.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
         <label>Mode <select className={field} value={mode} onChange={e => setMode(e.target.value)}>{["learning","confidence","practice","revision"].map(x => <option key={x}>{x}</option>)}</select></label>
         <label className="block">Status <select className={field} value={status} onChange={e => setStatus(e.target.value)}>{["not_started","in_progress","complete"].map(x => <option key={x}>{x}</option>)}</select></label>
@@ -161,10 +187,10 @@ export function PlanningWorkspace({ kind }: { kind: "academic" | "fitness" }) {
       </> : <>
         <label><input type="checkbox" checked={attended} onChange={e => setAttended(e.target.checked)}/> Attended</label>
         <label className="block">Recovery (1–5) <input className={field} value={recovery} onChange={e => setRecovery(e.target.value)}/></label>
-        <p className="text-sm">Exercise IDs: {rows.map(r => r.id + " " + r.name).join(", ")}</p>
-        <label className="block">Actual sets (JSON)<textarea className={field + " block w-full"} value={sets} onChange={e => setSets(e.target.value)}/></label>
+        <p className="text-sm font-medium">Workout sets</p>
+        <SetEditor value={sets} onChange={setSets} exercises={rows}/>
       </>}
-      <button className={btn} disabled={busy || (academic && !item)} onClick={logEvent}>Record</button>
+      <button className={btn + " primary-action"} disabled={busy || (academic && !item)} onClick={logEvent}>Record</button>
       <details><summary className="text-sm">Recorded history ({history.length})</summary><pre className="overflow-auto text-xs">{JSON.stringify(history, null, 2)}</pre></details>
     </div>
     <p role="status" className="text-sm">{message}</p>

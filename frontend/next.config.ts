@@ -7,6 +7,7 @@ const existingEnv = { ...process.env };
 loadEnvConfig(resolve(process.cwd(), ".."), process.env.NODE_ENV === "development", console, true);
 Object.assign(process.env, existingEnv);
 const config: NextConfig = {
+  devIndicators: false,
   async rewrites() {
     return [{ source: "/api/backend/:path*", destination: `${process.env.BACKEND_URL ?? "http://localhost:8000"}/:path*` }];
   }

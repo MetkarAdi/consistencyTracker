@@ -70,9 +70,9 @@ test("install assets and navigation are available", async ({ page, request }, te
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   if (testInfo.project.name === "android-layout") {
     await page.getByRole("button", { name: "More" }).click();
-    await page.getByRole("link", { name: "Analytics", exact: true }).click();
+    await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("link", { name: "Analytics", exact: true }).click();
   } else {
-    await page.getByRole("link", { name: "Analytics", exact: true }).click();
+    await page.getByRole("navigation", { name: "Workspace navigation" }).getByRole("link", { name: "Analytics", exact: true }).click();
   }
   await expect(page.getByRole("heading", { name: "Analytics" })).toBeVisible({ timeout: 20000 });
 });

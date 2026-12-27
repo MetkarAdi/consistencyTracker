@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { analyticsApi, localDate, percent, query, useWorkspace } from "@/lib/analytics-api";
+import { EmptyState } from "@/components/ui/structure";
 
 type Metrics = {
   start: string; end_exclusive: string;
@@ -20,9 +21,22 @@ type Review = { id: number; week_start: string; state: string; metrics: Metrics;
   suggestions: Suggestion[]; provider: string | null };
 type Point = { start: string; study_minutes: number; office_minutes: number; volume_kg: number;
   completed: number; missed: number; consistency: number | null };
-const panel = "rounded-2xl border border-stone-200 bg-white p-5";
-const button = "rounded-xl border border-stone-300 px-3 py-2 text-sm disabled:opacity-50";
-const field = "rounded-lg border border-stone-300 bg-white px-2 py-1 text-sm";
+const panel = "ui-panel";
+const button = "ui-button";
+const field = "ui-field";
+
+function TrendChart({ points, metric, max }: { points: Point[]; metric: "study_minutes" | "office_minutes" | "volume_kg" | "completed"; max: number }) {
+  if (!points.length) return <EmptyState title="No trend data" detail="Activity logs will populate this chart."/>;
+  return <div className="trend-chart">
+    <div className="trend-grid" aria-hidden>{[0, .25, .5, .75, 1].map(v => <span key={v}>{Math.round(max * (1-v))}</span>)}</div>
+    <div className="trend-bars" role="img" aria-label={points.map(p => p.start + ": " + p[metric]).join("; ")}>
+      {points.map((p, i) => <div className="trend-column" key={p.start} title={p.start + ": " + p[metric]}>
+        <div className="trend-bar" style={{ height: Math.max(p[metric] ? 2 : 0, p[metric] / max * 100) + "%" }}/>
+        <span>{points.length <= 10 || i % 5 === 0 ? p.start.slice(5) : ""}</span>
+      </div>)}
+    </div>
+  </div>;
+}
 
 export function AnalyticsWorkspace() {
   const { user, zone } = useWorkspace();
@@ -92,27 +106,29 @@ export function AnalyticsWorkspace() {
     ["Consistency", percent(metrics.consistency.rate), metrics.consistency.active_days + " / " + metrics.consistency.elapsed_days + " elapsed days"]
   ] : [];
   return <>
-    <header className="mb-6 space-y-3"><p className="text-sm text-accent">Personal workspace</p>
-      <h1 className="text-4xl font-semibold tracking-tight">Analytics</h1>
+    <header className="page-heading"><p className="eyebrow mb-2">Workspace</p>
+      <h1 className="display-title">Analytics</h1>
+      <p className="mb-4 mt-2 text-muted">Activity patterns and progress over time.</p>
       <div className="flex flex-wrap items-center gap-3">
         <select className={field} value={period} onChange={e => setPeriod(e.target.value as "week" | "month")}>
           <option value="week">Weekly</option><option value="month">Monthly</option></select>
         <input className={field} type="date" value={anchor} onChange={e => setAnchor(e.target.value)}/></div>
     </header>
-    {error && <p role="alert" className="mb-4 text-red-700">{error}</p>}
+    {error && <p role="alert" className="mb-4 text-danger">{error}</p>}
     {metrics && <>
       <p className="mb-3 text-sm text-muted">{metrics.start} to {metrics.end_exclusive} (end exclusive)</p>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{cards.map(([label, value, detail]) =>
-        <section key={label} className={panel}><p className="text-sm text-muted">{label}</p>
-          <p className="mt-2 text-2xl font-semibold">{value}</p><p className="mt-1 text-xs text-muted">{detail}</p></section>)}</div>
+      <div className="analytics-metrics">{cards.map(([label, value, detail]) =>
+        <section key={label}><p className="eyebrow">{label}</p>
+          <p className="metric-value mt-2">{value}</p><p className="mt-1 text-xs text-muted">{detail}</p></section>)}</div>
       <section className={panel + " mt-5"}>
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">Period trends</h2>
           <select className={field} value={chart} onChange={e => setChart(e.target.value as typeof chart)}>
             <option value="study_minutes">Study minutes</option><option value="office_minutes">Office minutes</option>
             <option value="volume_kg">Workout volume (kg)</option><option value="completed">Completed blocks</option></select></div>
-        <div className="mt-4 space-y-3">{trend.map(p => <div key={p.start} className="flex items-center gap-3 text-sm">
-          <span className="w-24 shrink-0 text-muted">{p.start}</span><div className="h-4 flex-1 rounded bg-stone-100">
-            <div className="h-full rounded bg-accent" style={{ width: (p[chart]/max*100) + "%" }}/></div><span className="w-16 text-right">{p[chart]}</span></div>)}</div>
+        <TrendChart points={trend} metric={chart} max={max}/>
+        <details className="mt-3 text-sm text-muted"><summary>View data values</summary>
+          <dl>{trend.map(p => <div key={p.start} className="flex justify-between border-b py-1"><dt>{p.start}</dt><dd>{p[chart]}</dd></div>)}</dl>
+        </details>
       </section>
       <section className={panel + " mt-5"}><h2 className="font-semibold">Load progression</h2>
         {metrics.fitness.progression.length ? metrics.fitness.progression.map(p => <p key={p.exercise_id} className="mt-2 text-sm">
@@ -128,7 +144,7 @@ export function AnalyticsWorkspace() {
       <button className={button} disabled={busy || !metrics} onClick={create}>Create review for selected week</button>
       <div className="flex flex-wrap gap-2">{reviews.map(r => <button key={r.id} className={button} onClick={() => select(r)}>
         {r.week_start} · {r.state} · #{r.id}</button>)}</div>
-      {selected && <div className="space-y-3 rounded-xl bg-stone-50 p-4">
+      {selected && <div className="space-y-3 rounded-xl bg-elevated p-4">
         <h3 className="font-semibold">Week of {selected.week_start} · {selected.state}</h3>
         <p className="text-sm">Study {selected.metrics.study.minutes} min · Office {selected.metrics.office.activity_minutes} min ·
           {" "}{selected.metrics.fitness.attended_sessions} attended sessions · {selected.metrics.schedule.completed} completed blocks</p>
@@ -138,7 +154,7 @@ export function AnalyticsWorkspace() {
           {" "}Attendance change: {selected.metrics.comparison.attended_sessions_change}
         </p>}
         <p className="text-xs text-muted">{selected.provider ? "Ranked by " + selected.provider : "Rule-based selection"}</p>
-        {(selected.metrics.review_candidates ?? selected.suggestions).map(s => <div key={s.id} className="rounded-lg border bg-white p-3">
+        {(selected.metrics.review_candidates ?? selected.suggestions).map(s => <div key={s.id} className="rounded-lg border bg-surface p-3">
           <label className="font-medium"><input type="checkbox" disabled={selected.state !== "draft"} checked={chosen.includes(s.id)}
             onChange={e => { setChosen(e.target.checked ? [...chosen, s.id] : chosen.filter(id => id !== s.id)); setConfirmed(false); }}/> {s.title}</label>
           <p className="mt-1 text-sm text-muted">{s.evidence}</p><p className="mt-1 text-sm">{s.action}</p></div>)}

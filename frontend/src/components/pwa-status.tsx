@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Cloud, Bell } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { claimReminder, dueReminders, status, sync } from "@/lib/offline";
 import { useWorkspace } from "@/lib/analytics-api";
 
@@ -43,11 +43,13 @@ export function PwaStatus() {
       window.removeEventListener("offline",update); window.removeEventListener("consistency-sync",update);
       document.removeEventListener("visibilitychange",update); };
   }, [refresh]);
-  return <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs">
-    <Link href="/sync" className="inline-flex items-center gap-2 font-medium text-accent"><Cloud size={16}/>
-      {!online ? "Offline" : error || (conflicts ? conflicts + " conflicts" : pending ? pending + " queued" : "Cloud sync")} · Activity & reminders</Link>
-    {!online && <a className="text-accent underline" href="/offline.html">Offline log</a>}
-    <button className="rounded-lg px-2 py-1 hover:bg-stone-100" onClick={() => void refresh(true)}>Sync now</button>
+  return <div className="flex items-center gap-2">
+    <Link href="/sync" className="status-pill" title="Activity and reminders">
+      <span className="status-dot" style={{ background: !online || error || conflicts ? "var(--muted)" : undefined }}/>
+      <span>{!online ? "Offline" : error || (conflicts ? conflicts + " conflicts" : pending ? pending + " queued" : "Synced")}</span>
+    </Link>
+    {!online && <a className="quiet-link" href="/offline.html">Offline log</a>}
+    <button className="icon-button" aria-label="Sync now" title="Sync now" onClick={() => void refresh(true)}><RefreshCw size={16}/></button>
     <span className="sr-only" role="status">{error || (online ? "Online" : "Offline")}</span>
   </div>;
 }

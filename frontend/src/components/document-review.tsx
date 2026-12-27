@@ -11,7 +11,7 @@ type Review = { filename: string; fingerprint: string; document: Document };
 const empty = (): Item => ({ label: "", marks: null, weightage: null });
 
 function Fields({ item, change, exam = false }: { item: Item | Exam; change: (v: Item | Exam) => void; exam?: boolean }) {
-  const cls = "rounded border border-slate-300 bg-white px-2 py-1 text-sm";
+  const cls = "rounded border border-line-strong bg-surface px-2 py-1 text-sm";
   return <div className="flex flex-wrap gap-2">
     <input className={cls} aria-label="Original label" placeholder="Original label" value={item.label} onChange={e => change({ ...item, label: e.target.value })}/>
     <input className={cls} aria-label="Marks" type="number" min="0" placeholder="Marks" value={item.marks ?? ""} onChange={e => change({ ...item, marks: e.target.value === "" ? null : Number(e.target.value) })}/>
@@ -29,7 +29,7 @@ export function DocumentReview() {
   const [busy, setBusy] = useState(false);
   const [approved, setApproved] = useState(false);
   const [storeOriginal, setStoreOriginal] = useState(false);
-  const button = "rounded border border-slate-300 px-3 py-1 text-sm";
+  const button = "ui-button";
   function upload() {
     if (!file) return;
     setBusy(true); setReview(null); setApproved(false); setProgress(0); setStatus("Uploading");
@@ -75,15 +75,15 @@ export function DocumentReview() {
       setStatus(["Approved extraction saved.", ...(result.warnings ?? [])].join(" "));
     } catch (e) { setStatus(String(e)); } finally { setBusy(false); }
   }
-  return <section className="mt-8 space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+  return <section id="document-import" className="ui-panel mt-6 space-y-4">
     <h2 className="text-xl font-semibold">Import academic document</h2>
-    <p className="text-sm text-slate-600">PDF, scanned PDF, image, DOCX or TXT, up to 20 MiB. Review every extracted label before saving.</p>
+    <p className="text-sm text-muted">PDF, scanned PDF, image, DOCX or TXT, up to 20 MiB. Review every extracted label before saving.</p>
     <div className="flex flex-wrap items-center gap-3">
       <input type="file" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp,.tiff" disabled={busy} onChange={e => { setFile(e.target.files?.[0] ?? null); setReview(null); setStatus(""); }}/>
-      <button className={button} disabled={!file || busy} onClick={upload}>Extract</button>
+      <button className={button + " primary-action"} disabled={!file || busy} onClick={upload}>Extract</button>
     </div>
     {busy && <progress className="w-full" max={100} value={progress}/>}
-    <p role="status" className="text-sm text-slate-600">{status}</p>
+    <p role="status" className="text-sm text-muted">{status}</p>
     {review && <div className="space-y-4">
       <h3 className="font-semibold">Review {review.filename}</h3>
       {review.document.subjects.map((s, si) => <div key={si} className="space-y-3 rounded-lg border p-3">
@@ -115,7 +115,7 @@ export function DocumentReview() {
       <label className="block text-sm"><input type="checkbox" checked={storeOriginal}
         onChange={e => { setStoreOriginal(e.target.checked); setApproved(false); }}/> Keep the original file in the database on approval</label>
       <div><label className="text-sm"><input type="checkbox" checked={approved} onChange={e => setApproved(e.target.checked)}/> I approve this academic data</label></div>
-      <button className={button} disabled={!approved || busy} onClick={save}>Save approved data</button>
+      <button className={button + " primary-action"} disabled={!approved || busy} onClick={save}>Save approved data</button>
     </div>}
   </section>;
 }

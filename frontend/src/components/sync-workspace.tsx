@@ -4,9 +4,9 @@ import { useWorkspace, localDate } from "@/lib/analytics-api";
 import { Activity, Reminder, LocalEntity, list, queue, status, sync, resolveConflict, cachedTopics } from "@/lib/offline";
 import { enableNotifications } from "@/components/pwa-status";
 
-const field = "rounded-lg border border-stone-300 bg-white px-2 py-2 text-sm";
-const btn = "rounded-xl border border-stone-300 px-3 py-2 text-sm disabled:opacity-50";
-const panel = "space-y-3 rounded-2xl border border-stone-200 bg-white p-5";
+const field = "ui-field";
+const btn = "ui-button";
+const panel = "ui-panel space-y-4";
 const categories: Reminder["category"][] = ["study","gym","exams","office","weekly_reviews"];
 const dayNames = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 export function SyncWorkspace() {
@@ -83,14 +83,15 @@ export function SyncWorkspace() {
     setEditing(e.entity_id); setCategory(r.category); setTitle(r.title); setAt(r.at.slice(0,5));
     setWeekdays(r.weekdays); setDate(r.date || ""); setEnabled(r.enabled);
   }
-  return <div className="space-y-5">
-    <header className="space-y-3"><p className="text-sm text-accent">Personal workspace</p>
-      <h1 className="text-4xl font-semibold tracking-tight">Activity & reminders</h1>
+  return <div className="space-y-4">
+    <header className="page-heading"><p className="eyebrow mb-2">System</p>
+      <h1 className="display-title">Activity & reminders</h1>
+      <p className="mt-2 text-muted">Log your work and manage reminders across devices.</p>
     </header>
     <section className={panel}><h2 className="text-lg font-semibold">Cloud synchronization</h2>
       <p>{counts.pending} queued · {counts.conflicts} conflicts · {online ? "Online" : "Offline"}</p>
       <button className={btn} onClick={() => void action(async () => { await sync(Number(user),true); setMessage("Sync attempted."); })}>Sync now</button>
-      {entities.filter(e => e.conflict).map(e => <div key={e.entity_id} className="rounded-lg border border-amber-300 p-3">
+      {entities.filter(e => e.conflict).map(e => <div key={e.entity_id} className="rounded-lg border border-warning p-3">
         <p className="text-sm">Conflict in {e.kind} · local revision {e.revision}</p>
         <p className="text-xs">Local</p><pre className="overflow-auto text-xs">{JSON.stringify(e.payload,null,2)}</pre>
         <p className="text-xs">Cloud</p><pre className="overflow-auto text-xs">{JSON.stringify(e.conflict,null,2)}</pre>
@@ -98,8 +99,8 @@ export function SyncWorkspace() {
         <button className={btn} onClick={() => void action(async () => { await resolveConflict(Number(user),e.entity_id,false); setMessage("Cloud version retained."); })}>Use cloud</button>
       </div>)}
     </section>
-    <section className={panel}><h2 className="text-lg font-semibold">Log activity</h2>
-      <div className="flex flex-wrap gap-3">
+    <section id="log-activity" className={panel}><h2 className="text-lg font-semibold">Log activity</h2>
+      <div className="field-grid">
         <label>Area <select className={field} value={area} onChange={e => setArea(e.target.value as Activity["area"])}>
           {["office","university","fitness","personal"].map(x => <option key={x}>{x}</option>)}</select></label>
         <label>Date <input className={field} type="date" value={day} onChange={e => setDay(e.target.value)}/></label>
@@ -110,12 +111,12 @@ export function SyncWorkspace() {
       {area === "university" && <label className="block">Topic <select className={field} value={topic} onChange={e => setTopic(e.target.value)}>
         <option value="">General study</option>{topics.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
       <label className="block">Note <textarea className={field + " block w-full"} maxLength={1000} value={note} onChange={e => setNote(e.target.value)}/></label>
-      <button className={btn} onClick={saveActivity}>Save activity</button>
+      <button className={btn + " primary-action"} onClick={saveActivity}>Save activity</button>
     </section>
     <section className={panel}><h2 className="text-lg font-semibold">Reminders</h2>
       <p className="text-sm text-muted">Reminders are checked while the app is open. They may be delayed when the browser is suspended.</p>
       <button className={btn} onClick={() => void enableNotifications().then(() => setMessage("Notifications enabled.")).catch(e => setMessage(String(e)))}>Enable notifications</button>
-      <div className="flex flex-wrap gap-3">
+      <div className="field-grid">
         <label>Category <select className={field} value={category} onChange={e => setCategory(e.target.value as Reminder["category"])}>
           {categories.map(x => <option key={x}>{x}</option>)}</select></label>
         <label>Time <input className={field} type="time" value={at} onChange={e => setAt(e.target.value)}/></label>
