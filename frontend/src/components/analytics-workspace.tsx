@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { analyticsApi, localDate, percent, query, useWorkspace, WorkspaceInput } from "@/lib/analytics-api";
+import { analyticsApi, localDate, percent, query, useWorkspace } from "@/lib/analytics-api";
 
 type Metrics = {
   start: string; end_exclusive: string;
@@ -25,7 +25,7 @@ const button = "rounded-xl border border-stone-300 px-3 py-2 text-sm disabled:op
 const field = "rounded-lg border border-stone-300 bg-white px-2 py-1 text-sm";
 
 export function AnalyticsWorkspace() {
-  const { user, changeUser, zone } = useWorkspace();
+  const { user, zone } = useWorkspace();
   const [period, setPeriod] = useState<"week" | "month">("week");
   const [anchor, setAnchor] = useState(localDate);
   const [metrics, setMetrics] = useState<Metrics | null>(null);
@@ -94,7 +94,7 @@ export function AnalyticsWorkspace() {
   return <>
     <header className="mb-6 space-y-3"><p className="text-sm text-accent">Personal workspace</p>
       <h1 className="text-4xl font-semibold tracking-tight">Analytics</h1>
-      <div className="flex flex-wrap items-center gap-3"><WorkspaceInput user={user} changeUser={changeUser}/>
+      <div className="flex flex-wrap items-center gap-3">
         <select className={field} value={period} onChange={e => setPeriod(e.target.value as "week" | "month")}>
           <option value="week">Weekly</option><option value="month">Monthly</option></select>
         <input className={field} type="date" value={anchor} onChange={e => setAnchor(e.target.value)}/></div>

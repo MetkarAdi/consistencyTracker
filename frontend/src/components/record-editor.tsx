@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { WORKSPACE_USER_ID } from "@/lib/analytics-api";
 import { Button } from "@/components/ui/button";
 type Fields = Record<string, string>;
 type Row = Record<string, unknown> & { id: number };
@@ -9,7 +10,7 @@ const groups: Record<string, string[]> = {
   fitness: ["fitness_profiles", "equipment", "exercises", "workouts", "workout_sets", "fitness_metrics", "restrictions"],
   planner: ["planning_tasks", "plan_versions", "schedule_blocks", "planning_constraints", "availability", "commitments"],
   analytics: ["daily_logs", "activity_events", "weekly_reviews", "ai_runs", "recommendations", "feedback"],
-  settings: ["users", "profiles", "settings"]
+  settings: ["profiles", "settings"]
 };
 const label = (s: string) => s.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase());
 const endpoint = "/api/backend/records";
@@ -25,15 +26,15 @@ export function RecordEditor({ section }: { section: string }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<number | null>(null);
-  const [userId, setUserId] = useState("1");
+  const userId = WORKSPACE_USER_ID;
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     try {
-      const result = await request(`/${resource}`) as Row[];
+      const result = await request(`/${resource}?user_id=${userId}`) as Row[];
       setRows(result);
     } catch (e) { setMessage(String(e)); }
-  }, [resource]);
+  }, [resource, userId]);
   useEffect(() => { request("/metadata").then(setMetadata).catch(e => setMessage(String(e))); }, []);
   useEffect(() => { setRows([]); setEditing(null); setValues({}); void load(); }, [load]);
   const fields = metadata[resource] ?? {};
@@ -50,7 +51,7 @@ export function RecordEditor({ section }: { section: string }) {
         else if (kind === "json") body[key] = JSON.parse(value || "{}");
         else body[key] = value;
       }
-      if (!editing && resource !== "users") body.user_id = Number(userId);
+      if (!editing) body.user_id = Number(userId);
       await request(`/${resource}${editing ? `/${editing}` : ""}`, editing ? "PATCH" : "POST", body);
       setEditing(null); setValues({}); setMessage("Saved."); await load();
     } catch (e) { setMessage(String(e)); } finally { setBusy(false); }
@@ -68,7 +69,6 @@ export function RecordEditor({ section }: { section: string }) {
       <label className="text-sm font-medium">Record type <select className="ml-2 rounded-lg border bg-white p-2" value={resource} onChange={e => { setMessage(""); setResource(e.target.value); }}>
         {resources.map(r => <option key={r} value={r}>{label(r)}</option>)}
       </select></label>
-      {resource !== "users" && <label className="text-sm">User ID <input className="ml-2 w-20 rounded-lg border p-2" type="number" min="1" value={userId} onChange={e => setUserId(e.target.value)}/></label>}
     </div>
     <form onSubmit={save} className="rounded-2xl border border-stone-200 bg-white p-5">
       <h2 className="mb-4 text-lg font-semibold">{editing ? "Edit record" : "New record"}</h2>

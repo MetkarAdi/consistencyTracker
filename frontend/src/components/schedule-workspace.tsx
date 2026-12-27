@@ -1,4 +1,5 @@
 "use client";
+import { WORKSPACE_USER_ID } from "@/lib/analytics-api";
 import { useCallback, useEffect, useState } from "react";
 
 type Block = { id: string; title: string; area: string; start: string; end: string; explanation: string; priority_explanation?: string | null; recovery_minutes?: number };
@@ -37,7 +38,7 @@ async function api(path: string, body?: object) {
   return result;
 }
 export function ScheduleWorkspace() {
-  const [user, setUser] = useState("1");
+  const user = WORKSPACE_USER_ID;
   const [input, setInput] = useState("");
   useEffect(() => { setInput(JSON.stringify(initial(), null, 2)); }, []);
   const [versions, setVersions] = useState<Version[]>([]);
@@ -125,7 +126,6 @@ export function ScheduleWorkspace() {
   }
   return <section className="mt-8 space-y-5 rounded-xl border bg-white p-5">
     <h2 className="text-xl font-semibold">Schedule planner</h2>
-    <label className="text-sm">Workspace user ID <input className={field} type="number" min="1" value={user} onChange={e => setUser(e.target.value)}/></label>
     <details open className="space-y-3 rounded border p-3">
       <summary className="font-semibold">Scheduling inputs</summary>
       <p className="text-sm">Edit availability, fixed commitments, tasks, deadlines, preferred windows and recovery minutes.

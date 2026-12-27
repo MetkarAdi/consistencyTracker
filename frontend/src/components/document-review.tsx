@@ -1,4 +1,5 @@
 "use client";
+import { WORKSPACE_USER_ID } from "@/lib/analytics-api";
 import { useState } from "react";
 
 type Item = { label: string; marks: number | null; weightage: string | null };
@@ -21,7 +22,7 @@ function Fields({ item, change, exam = false }: { item: Item | Exam; change: (v:
 
 export function DocumentReview() {
   const [file, setFile] = useState<File | null>(null);
-  const [user, setUser] = useState("1");
+  const user = WORKSPACE_USER_ID;
   const [review, setReview] = useState<Review | null>(null);
   const [status, setStatus] = useState("");
   const [progress, setProgress] = useState(0);
@@ -78,7 +79,6 @@ export function DocumentReview() {
     <h2 className="text-xl font-semibold">Import academic document</h2>
     <p className="text-sm text-slate-600">PDF, scanned PDF, image, DOCX or TXT, up to 20 MiB. Review every extracted label before saving.</p>
     <div className="flex flex-wrap items-center gap-3">
-      <label className="text-sm">Workspace user ID <input className="w-20 rounded border px-2 py-1" type="number" min="1" value={user} disabled={busy || !!review} onChange={e => setUser(e.target.value)}/></label>
       <input type="file" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp,.tiff" disabled={busy} onChange={e => { setFile(e.target.files?.[0] ?? null); setReview(null); setStatus(""); }}/>
       <button className={button} disabled={!file || busy} onClick={upload}>Extract</button>
     </div>

@@ -6,6 +6,7 @@ const python = existsSync("../backend/.venv/Scripts/python.exe")
 export default defineConfig({
   testDir: "./e2e",
   timeout: 60000,
+  workers: 1,
   use: { baseURL: "http://127.0.0.1:3100", serviceWorkers: "allow" },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },

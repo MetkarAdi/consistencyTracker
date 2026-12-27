@@ -16,8 +16,7 @@ python -m uvicorn app.main:app --reload
 ```
 
 In frontend, copy `.env.example` to `.env.local`, run `npm install`, then
-`npm run dev`. Open localhost:3000. Create a workspace user in Settings before
-logging activity. The browser stores its outbox and downloaded topics locally.
+`npm run dev`. Open localhost:3000. The database migration initializes the personal workspace for new installations. The browser stores its outbox and downloaded topics locally.
 
 ## Vercel
 

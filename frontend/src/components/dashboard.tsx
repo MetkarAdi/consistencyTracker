@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CalendarDays, BriefcaseBusiness, GraduationCap, Activity, Sparkles, BarChart3 } from "lucide-react";
-import { analyticsApi, query, useWorkspace, WorkspaceInput, percent } from "@/lib/analytics-api";
+import { analyticsApi, query, useWorkspace, percent } from "@/lib/analytics-api";
 
 type DashboardData = {
   today: string;
@@ -16,7 +16,7 @@ type DashboardData = {
 };
 const card = "rounded-2xl border border-stone-200 bg-white p-5";
 export function Dashboard() {
-  const { user, changeUser, zone } = useWorkspace();
+  const { user, zone } = useWorkspace();
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -43,9 +43,8 @@ export function Dashboard() {
   return <>
     <header className="mb-7 space-y-3"><p className="text-sm font-medium text-accent">Personal workspace</p>
       <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Dashboard</h1>
-      <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-muted">{data?.today ?? "Your daily overview"}</p>
-        <WorkspaceInput user={user} changeUser={changeUser}/></div></header>
-    {error && <p role="alert" className="mb-4 text-red-700">{error}. Check the workspace user ID in Settings.</p>}
+      <p className="text-muted">{data?.today ?? "Your daily overview"}</p></header>
+    {error && <p role="alert" className="mb-4 text-red-700">{error}. Check the connection and try again.</p>}
     {!data && !error && <p>Loading workspace…</p>}
     {data && <>
       <div className="mb-6 grid gap-3 sm:grid-cols-3">

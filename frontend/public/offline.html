@@ -8,7 +8,6 @@ label{display:block;margin:12px 0}input,select,textarea,button{font:inherit;padd
 input,select,textarea{display:block;width:100%;margin-top:5px}button{background:#32684a;color:white;cursor:pointer}a{color:#32684a}
 </style></head><body><main><h1>Consistency OS</h1><p>Offline activity log</p>
 <section><form id="form">
-<label>Workspace user ID<input id="user" type="number" min="1" required></label>
 <label>Area<select id="area"><option>office</option><option>university</option><option>fitness</option><option>personal</option></select></label>
 <label>Date<input id="day" type="date" required></label>
 <label>Minutes<input id="minutes" type="number" min="1" max="1440" value="30" required></label>
@@ -22,18 +21,16 @@ import {queue, sync, status, cachedTopics} from "/offline-store.js";
 const el = id => document.getElementById(id);
 const now = new Date();
 el("day").value = [now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
-el("user").value = localStorage.getItem("consistency-user") || "1";
+const user = 1;
 async function loadTopics() {
   const select = el("topic");
   select.replaceChildren(new Option("General study",""));
-  for (const t of await cachedTopics(Number(el("user").value))) select.add(new Option(t.name,String(t.id)));
+  for (const t of await cachedTopics(user)) select.add(new Option(t.name,String(t.id)));
 }
-el("user").onchange = () => void loadTopics();
 void loadTopics();
 el("form").onsubmit = async e => {
   e.preventDefault();
   try {
-    const user = Number(el("user").value); localStorage.setItem("consistency-user",String(user));
     await queue(user,"activity",{area:el("area").value,day:el("day").value,minutes:Number(el("minutes").value),
       mode:el("mode").value,note:el("note").value,
       topic_id:el("area").value === "university" && el("topic").value ? Number(el("topic").value) : null});

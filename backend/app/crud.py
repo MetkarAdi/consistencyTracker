@@ -168,7 +168,8 @@ def register(table):
 
 
 for resource in MODELS:
-    register(resource)
+    if resource != "users":
+        register(resource)
 
 
 @router.post("/plan-approval/{record_id}")
@@ -184,4 +185,4 @@ def approve_plan(record_id: int, db: Session = Depends(session)):
 
 @router.get("/metadata")
 def metadata():
-    return {table: fields for table, fields in SPECS.items()}
+    return {table: fields for table, fields in SPECS.items() if table != "users"}

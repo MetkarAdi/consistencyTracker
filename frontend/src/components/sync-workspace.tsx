@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { useWorkspace, WorkspaceInput, localDate } from "@/lib/analytics-api";
+import { useWorkspace, localDate } from "@/lib/analytics-api";
 import { Activity, Reminder, LocalEntity, list, queue, status, sync, resolveConflict, cachedTopics } from "@/lib/offline";
 import { enableNotifications } from "@/components/pwa-status";
 
@@ -10,7 +10,7 @@ const panel = "space-y-3 rounded-2xl border border-stone-200 bg-white p-5";
 const categories: Reminder["category"][] = ["study","gym","exams","office","weekly_reviews"];
 const dayNames = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 export function SyncWorkspace() {
-  const { user, changeUser } = useWorkspace();
+  const { user } = useWorkspace();
   const [entities, setEntities] = useState<LocalEntity[]>([]);
   const [counts, setCounts] = useState({ pending: 0, conflicts: 0 });
   const [message, setMessage] = useState("");
@@ -86,7 +86,7 @@ export function SyncWorkspace() {
   return <div className="space-y-5">
     <header className="space-y-3"><p className="text-sm text-accent">Personal workspace</p>
       <h1 className="text-4xl font-semibold tracking-tight">Activity & reminders</h1>
-      <WorkspaceInput user={user} changeUser={changeUser}/></header>
+    </header>
     <section className={panel}><h2 className="text-lg font-semibold">Cloud synchronization</h2>
       <p>{counts.pending} queued · {counts.conflicts} conflicts · {online ? "Online" : "Offline"}</p>
       <button className={btn} onClick={() => void action(async () => { await sync(Number(user),true); setMessage("Sync attempted."); })}>Sync now</button>

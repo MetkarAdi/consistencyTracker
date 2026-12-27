@@ -1,4 +1,5 @@
 "use client";
+import { WORKSPACE_USER_ID } from "@/lib/analytics-api";
 import { useCallback, useEffect, useState } from "react";
 
 type Row = { id: number; name?: string; title?: string };
@@ -19,7 +20,7 @@ async function api(path: string, body?: object) {
 }
 export function PlanningWorkspace({ kind }: { kind: "academic" | "fitness" }) {
   const academic = kind === "academic";
-  const [user, setUser] = useState("1");
+  const user = WORKSPACE_USER_ID;
   const [rows, setRows] = useState<Row[]>([]);
   const [versions, setVersions] = useState<Version[]>([]);
   const [selected, setSelected] = useState<Version | null>(null);
@@ -110,7 +111,6 @@ export function PlanningWorkspace({ kind }: { kind: "academic" | "fitness" }) {
   }
   return <section className="mt-8 space-y-5 rounded-xl border bg-white p-5">
     <h2 className="text-xl font-semibold">{academic ? "Study" : "Fitness"} planning</h2>
-    <label className="text-sm">Workspace user ID <input className={field} type="number" min="1" value={user} onChange={e => setUser(e.target.value)}/></label>
     <div className="space-y-3 rounded border p-3">
       <h3 className="font-semibold">Generate a draft</h3>
       {academic ? <div className="flex flex-wrap gap-3">

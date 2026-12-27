@@ -47,7 +47,7 @@ The AI tests use mocked providers and do not verify live API credentials.
 
 ## Academic document review
 
-Open University, select an existing workspace user ID, choose a document and select Extract.
+Open University, choose a document and select Extract.
 Supported formats are PDF, DOCX, UTF-8 TXT, PNG, JPEG, WebP and TIFF, up to 20 MiB.
 The browser displays upload progress followed by a processing status. Review and edit the
 proposed subjects, units, topics, exams, marks and weightage before checking the approval box
@@ -67,8 +67,7 @@ A repeated file is detected against previously approved imports for the selected
 Optionally retain the original file in the configured database when approving an import.
 Existing external storage references are preserved but are not copied automatically.
 A file retrieval interface is not implemented.
-The workspace user selector follows the existing local prototype and is not an authentication
-boundary. Use only in a trusted local development environment.
+The app uses a single personal workspace automatically. This does not provide authentication. Use only in a trusted local development environment.
 
 Backend tests use simulated AI and OCR responses. Run `python -m pytest -q` from backend.
 From frontend, run `npx tsc --noEmit` and `npm run build`.
@@ -78,7 +77,7 @@ From frontend, run `npx tsc --noEmit` and `npm run build`.
 Run `alembic upgrade head` in the backend after updating dependencies. University and
 Fitness include planning, progress logging and version history. Create topics, exams,
 exercises and equipment in the existing record editor first. Configure Groq or Gemini
-to generate drafts. Select a workspace user, set availability or training dates, and
+to generate drafts. Set availability or training dates, and
 review permitted exercises and restrictions for fitness.
 
 Generation and edits create drafts. Edit the proposal JSON and save it as a new version,
@@ -94,7 +93,7 @@ These checks cannot establish medical suitability. Review exercises against indi
 limitations with a qualified professional when appropriate, and stop if pain occurs.
 
 Planning tests use simulated AI responses. Live provider output and real-world suitability
-require review. The existing workspace user selector is intended for local development.
+require review. The personal workspace is not an authentication mechanism.
 
 ## Scheduling engine
 
@@ -129,7 +128,7 @@ use simulated responses.
 Open Dashboard for today's approved schedule, open office tasks, study priorities,
 exams within 30 days, upcoming approved workouts and pending proposals. Analytics
 supports weekly and monthly periods, six-period trends, and weekly review proposals.
-Select the workspace user ID at the top of either page.
+Both pages use the personal workspace automatically.
 
 Run the backend migration `alembic upgrade head` after installing requirements.
 Weekly reviews calculate a statistics snapshot in Python. AI can rank only the
