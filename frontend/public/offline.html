@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f7f8f4"><title>Offline activity · Consistency OS</title>
+<style>
+body{font:16px system-ui,sans-serif;background:#f7f8f4;color:#202924;margin:0;padding:20px}
+main{max-width:560px;margin:auto}section{background:white;border:1px solid #d7ded5;border-radius:16px;padding:20px;margin:16px 0}
+label{display:block;margin:12px 0}input,select,textarea,button{font:inherit;padding:10px;border:1px solid #a8b6ab;border-radius:8px;max-width:100%;box-sizing:border-box}
+input,select,textarea{display:block;width:100%;margin-top:5px}button{background:#32684a;color:white;cursor:pointer}a{color:#32684a}
+</style></head><body><main><h1>Consistency OS</h1><p>Offline activity log</p>
+<section><form id="form">
+<label>Workspace user ID<input id="user" type="number" min="1" required></label>
+<label>Area<select id="area"><option>office</option><option>university</option><option>fitness</option><option>personal</option></select></label>
+<label>Date<input id="day" type="date" required></label>
+<label>Minutes<input id="minutes" type="number" min="1" max="1440" value="30" required></label>
+<label>Study topic<select id="topic"><option value="">General study</option></select></label>
+<label>Activity type<select id="mode"><option>general</option><option>learning</option><option>practice</option><option>revision</option></select></label>
+<label>Note<textarea id="note" maxlength="1000"></textarea></label>
+<button>Save to outbox</button></form><p role="status" id="status"></p></section>
+<p><a href="/">Return to workspace when online</a></p></main>
+<script type="module">
+import {queue, sync, status, cachedTopics} from "/offline-store.js";
+const el = id => document.getElementById(id);
+const now = new Date();
+el("day").value = [now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
+el("user").value = localStorage.getItem("consistency-user") || "1";
+async function loadTopics() {
+  const select = el("topic");
+  select.replaceChildren(new Option("General study",""));
+  for (const t of await cachedTopics(Number(el("user").value))) select.add(new Option(t.name,String(t.id)));
+}
+el("user").onchange = () => void loadTopics();
+void loadTopics();
+el("form").onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const user = Number(el("user").value); localStorage.setItem("consistency-user",String(user));
+    await queue(user,"activity",{area:el("area").value,day:el("day").value,minutes:Number(el("minutes").value),
+      mode:el("mode").value,note:el("note").value,
+      topic_id:el("area").value === "university" && el("topic").value ? Number(el("topic").value) : null});
+    el("status").textContent = "Saved locally.";
+    if (navigator.onLine) { await sync(user,true); el("status").textContent = "Saved. Outbox: " + (await status(user)).pending; }
+  } catch (err) { el("status").textContent = "Saved data may be pending. " + err.message; }
+};
+</script></body></html>
