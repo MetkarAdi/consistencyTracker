@@ -4,7 +4,7 @@ import { WORKSPACE_USER_ID } from "@/lib/analytics-api";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/structure";
-import { Plus, Pencil, Archive } from "lucide-react";
+import { Plus, Pencil, Archive, Database } from "lucide-react";
 type Fields = Record<string, string>;
 type Row = Record<string, unknown> & { id: number };
 const groups: Record<string, string[]> = {
@@ -88,7 +88,7 @@ export function RecordEditor({ section }: { section: string }) {
   const inputClass = "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm";
   return <section id="records" className="mt-8 space-y-4">
     <div className="panel-heading flex-wrap">
-      <div><p className="eyebrow">Workspace data</p><h2 className="text-xl font-semibold tracking-tight">Records</h2></div>
+      <div><p className="eyebrow">Workspace data</p><h2 className="section-title"><Database size={19}/> Records</h2></div>
       <button className="ui-button primary-action" onClick={() => { setEditing(null); setValues({}); setFormOpen(true); }}><Plus size={16}/> New record</button>
     </div>
     <div className="flex flex-wrap items-center gap-3">

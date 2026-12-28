@@ -2,12 +2,31 @@ from io import BytesIO
 from unittest.mock import patch
 import pymupdf
 from docx import Document
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 import pytest
 
 from app.documents import extract_text
 from app.models import AcademicImport, MODELS
 from test_records import client, make_record
+
+
+def test_real_ocr_when_installed():
+    import pytesseract
+    try:
+        pytesseract.get_tesseract_version()
+    except (pytesseract.TesseractNotFoundError, OSError):
+        pytest.skip("Tesseract is not installed")
+    image = Image.new("RGB", (900, 160), "white")
+    ImageDraw.Draw(image).text((30, 40), "Calculus exam Friday", fill="black", font=ImageFont.load_default(size=48))
+    data = BytesIO()
+    image.save(data, format="PNG")
+    assert "Calculus" in extract_text("scan.png", data.getvalue())
+    pdf = pymupdf.open()
+    page = pdf.new_page(width=450, height=80)
+    page.insert_image(page.rect, stream=data.getvalue())
+    content = pdf.tobytes()
+    pdf.close()
+    assert "Calculus" in extract_text("scan.pdf", content)
 
 
 def test_text_pdf_docx_and_ocr():

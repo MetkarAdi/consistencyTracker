@@ -5,6 +5,25 @@ from app.models import StoredDocument
 from test_records import client, make_record
 
 
+def test_supabase_storage_roundtrip_adapter(monkeypatch):
+    import httpx
+    from app import document_storage
+    from types import SimpleNamespace
+    settings = SimpleNamespace(supabase_url="https://example.invalid",
+        supabase_service_role_key="test", supabase_storage_bucket="documents")
+    calls = []
+    def request(method, url, **kwargs):
+        calls.append((method, url, kwargs.get("content")))
+        return httpx.Response(200, content=b"original")
+    monkeypatch.setattr(document_storage, "get_settings", lambda: settings)
+    monkeypatch.setattr(document_storage.httpx, "request", request)
+    stored = document_storage.store_original(1, "abc", b"original", "text/plain")
+    assert stored["storage_backend"] == "supabase" and stored["object_path"] == "1/abc"
+    assert document_storage.storage_request("GET", "documents", "1/abc") == b"original"
+    assert calls[0][1].endswith("/object/documents/1/abc")
+    assert calls[1][1].endswith("/object/authenticated/documents/1/abc")
+
+
 def test_original_is_saved_in_database(client):
     user = make_record(client, "users")["id"]
     content = b"Math syllabus"

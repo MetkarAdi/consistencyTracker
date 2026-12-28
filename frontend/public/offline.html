@@ -2,11 +2,26 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101216"><title>Offline activity · Consistency OS</title>
 <style>
-body{font:16px system-ui,sans-serif;background:#101216;color:#E8EDF5;margin:0;padding:20px}
+@font-face{font-family:InterLocal;src:url("/fonts/inter-latin-wght-normal.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:SpaceLocal;src:url("/fonts/space-grotesk-latin-wght-normal.woff2") format("woff2");font-weight:300 700;font-display:swap}
+body{font:16px InterLocal,system-ui,sans-serif;background:#101216;color:#E8EDF5;margin:0;padding:20px}
+h1,h2,h3{font-family:SpaceLocal,InterLocal,system-ui,sans-serif}
 main{max-width:560px;margin:auto}h1{font-size:30px;letter-spacing:-.04em;margin-bottom:4px}section{background:#191D24;border:1px solid #303743;border-radius:12px;padding:20px;margin:16px 0}
 label{display:block;margin:12px 0;color:#929CAB}input,select,textarea,button{font:inherit;padding:10px;border:1px solid #404752;border-radius:7px;max-width:100%;box-sizing:border-box}
 input,select,textarea{display:block;width:100%;margin-top:5px;background:#101216;color:#E8EDF5}button{background:#62D9F5;color:#101216;cursor:pointer;font-weight:600}a{color:#62D9F5}
 :focus-visible{outline:2px solid #62D9F5;outline-offset:3px}
+body{line-height:1.55;-webkit-font-smoothing:antialiased}
+main{max-width:560px}
+h1{font-weight:600}
+section{border-color:rgba(146,156,171,.22);border-radius:18px;padding:clamp(16px,4vw,26px)}
+label{font-size:14px;font-weight:500}
+input,select,textarea,button{border-radius:8px}
+input,select,textarea{padding:11px 13px;border-color:rgba(146,156,171,.38)}
+button{border-color:#62D9F5;transition:background-color .18s,border-color .18s}
+button:hover{background:#8ce5f8}
+button:active{background:#51bed9}
+button:disabled{background:#252B35;color:#929CAB;cursor:not-allowed}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body><main><h1>Consistency OS</h1><p>Offline activity log</p>
 <section><form id="form">
 <label>Area<select id="area"><option>office</option><option>university</option><option>fitness</option><option>personal</option></select></label>

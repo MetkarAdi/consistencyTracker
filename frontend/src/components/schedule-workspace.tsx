@@ -1,6 +1,7 @@
 "use client";
 import { WORKSPACE_USER_ID } from "@/lib/analytics-api";
 import { useCallback, useEffect, useState } from "react";
+import { CalendarDays } from "lucide-react";
 
 type Block = { id: string; title: string; area: string; start: string; end: string; explanation: string; priority_explanation?: string | null; recovery_minutes?: number };
 type Version = { id: number; parent_id: number | null; state: string;
@@ -126,7 +127,7 @@ export function ScheduleWorkspace() {
     }
   }
   return <section id="schedule-planner" className="ui-panel mt-6 space-y-5 form-stack">
-    <h2 className="text-xl font-semibold">Schedule planner</h2>
+    <h2 className="section-title"><CalendarDays size={19}/> Schedule planner</h2>
     <details className="workspace-details space-y-3">
       <summary className="font-semibold">Scheduling inputs</summary>
       <p className="text-sm">Edit availability, fixed commitments, tasks, deadlines, preferred windows and recovery minutes.
@@ -207,7 +208,7 @@ export function ScheduleWorkspace() {
               const b = blocks.find(x => x.id === p.id);
               const fixed = !!selected.request.items.find(t => t.id === p.id)?.fixed_start;
               const locked = fixed && !selected.request.movable_fixed_ids?.includes(p.id);
-              return <div key={p.id} className="calendar-block">
+              return <div key={p.id} className={"calendar-block area-" + (b?.area ?? "personal")}>
                 <input aria-label={"Start time for " + (b?.title ?? p.id)} className="w-full" disabled={locked} type="time" step="300" value={p.start.slice(11,16)}
                   onChange={e => move(p.id, d + "T" + e.target.value)}/>
                 <div className="mt-2 font-medium">{b?.title}</div><small className="text-muted">{fixed ? "Fixed" : "Flexible"} · {b?.area}</small></div>;

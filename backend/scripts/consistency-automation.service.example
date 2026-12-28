@@ -1,0 +1,15 @@
+[Unit]
+Description=Consistency OS automation worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/consistency-os/backend
+EnvironmentFile=/opt/consistency-os/.env
+ExecStart=/opt/consistency-os/backend/.venv/bin/python -m app.automation_worker
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

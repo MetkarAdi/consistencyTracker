@@ -1,5 +1,6 @@
-const CACHE = "consistency-shell-v4";
-const ASSETS = ["/offline.html", "/offline-store.js", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
+const CACHE = "consistency-shell-v6";
+const ASSETS = ["/offline.html", "/offline-store.js", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png",
+  "/fonts/inter-latin-wght-normal.woff2", "/fonts/space-grotesk-latin-wght-normal.woff2"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });

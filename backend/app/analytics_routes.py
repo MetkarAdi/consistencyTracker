@@ -1,5 +1,5 @@
 """Analytics endpoints and review proposals."""
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
@@ -11,8 +11,60 @@ from app.analytics_schemas import ReviewRequest, ReviewEdit, ReviewDecision
 from app.crud import session, serialize
 from app.models import ReviewProposal, AIUsage, PlanningVersion, ScheduleVersion, MODELS
 from app.planning_routes import user_exists, owned_rows
+from app.analytics_detail import detail, totals, buckets
+from app.analytics_report import report_data, selected_report
 
 router = APIRouter(prefix="/analytics")
+
+@router.get("/insights")
+def insights(user_id: int, start: date, end: date, group: Literal["day", "week", "month"] = "day",
+             timezone_name: str = "UTC", db: Session = Depends(session)):
+    user_exists(db, user_id)
+    if end < start or (end-start).days > 365:
+        raise HTTPException(422, "Choose an inclusive range of at most 366 days")
+    zone = zone_for(timezone_name)
+    now = datetime.now(zone).replace(tzinfo=None)
+    end_exclusive = end + timedelta(days=1)
+    previous_start = start - (end_exclusive-start)
+    data = detail(db, user_id, start, end_exclusive, zone, now)
+    previous = detail(db, user_id, previous_start, start, zone, now)
+    return {"start": str(start), "end": str(end), "today": str(now.date()),
+        "totals": totals(data["days"], now.date()), "previous": totals(previous["days"], now.date()),
+        "previous_start": str(previous_start), "previous_end": str(start-timedelta(days=1)),
+        "buckets": buckets(data["days"], group, now.date()), **{k:v for k,v in data.items() if k != "days"}}
+
+class ReportRequest(ReviewRequest):
+    pass
+
+@router.post("/reports", status_code=201)
+def create_report(body: ReportRequest, db: Session = Depends(session)):
+    user_exists(db, body.user_id)
+    zone = zone_for(body.timezone)
+    now = datetime.now(zone).replace(tzinfo=None)
+    start, _ = bounds(body.week, "week")
+    if start > now.date():
+        raise HTTPException(422, "A future week has no report yet")
+    report = report_data(db, body.user_id, start, zone, now)
+    provider = None
+    if body.use_ai:
+        def validate(result):
+            selected_report(report, result.finding_ids, result.suggestion_ids)
+        result = generate("analytics_report", "Select and order evidence IDs for a concise weekly report. "
+            "Include at least one improvement and setback when present. Select useful recommendation IDs. "
+            "Return IDs only. Do not generate new statistics or advice.", {"report_context": report},
+            validate_output=validate)
+        db.add(AIUsage(task="analytics_report", attempts=result["attempts"]))
+        if result["status"] == "proposed":
+            report = selected_report(report, result["proposal"]["finding_ids"], result["proposal"]["suggestion_ids"])
+            provider = next((a["provider"] for a in reversed(result["attempts"]) if not a["error"]), None)
+    metrics = snapshot(db, body.user_id, start, "week", zone)
+    metrics["report"] = report
+    metrics["review_candidates"] = report["suggestions"]
+    row = ReviewProposal(user_id=body.user_id, week_start=start, state="draft", metrics=metrics,
+                         suggestions=report["suggestions"], provider=provider)
+    db.add(row)
+    db.commit()
+    return review_view(row)
 
 
 def snapshot(db, user, anchor, period, zone):
@@ -143,6 +195,9 @@ def decide(id: int, decision: Literal["approve", "reject"], body: ReviewDecision
         raise HTTPException(422, "There are no suggestions to approve")
     row.state = "approved" if decision == "approve" else "rejected"
     row.decided_at = datetime.now(timezone.utc)
+    from app.activity_audit import log_change
+    log_change(db, body.user_id, "user", "analytics", decision, "review_proposals", row.id,
+               f"{decision.title()} weekly review", {"state": "draft"}, {"state": row.state})
     db.commit()
     return review_view(row)
 

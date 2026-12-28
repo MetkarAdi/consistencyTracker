@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Column, Date, DateTime, Float, ForeignKey, Integer, JSON, LargeBinary, String, Text, Boolean, func
+from sqlalchemy import Column, Date, DateTime, Float, ForeignKey, Integer, JSON, LargeBinary, String, Text, Boolean, UniqueConstraint, func
 from sqlalchemy.orm import relationship
 from app.db import Base
 
@@ -194,3 +194,246 @@ class StoredDocument(Base):
     content = Column(LargeBinary, nullable=True)
     content_type = Column(String(150), nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+class Conversation(Base):
+    __tablename__ = "conversations"
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    title = Column(String(160), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+class ConversationMessage(Base):
+    __tablename__ = "conversation_messages"
+    id = Column(Integer, primary_key=True)
+    conversation_id = Column(Integer, ForeignKey("conversations.id"), nullable=False, index=True)
+    role = Column(String(20), nullable=False)
+    content = Column(Text, nullable=False)
+    details = Column(JSON, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+class ConversationAttachment(Base):
+    __tablename__ = "conversation_attachments"
+    id = Column(Integer, primary_key=True)
+    conversation_id = Column(Integer, ForeignKey("conversations.id"), nullable=False, index=True)
+    filename = Column(String(255), nullable=False)
+    content = Column(Text, nullable=False)
+    message_id = Column(Integer, ForeignKey("conversation_messages.id"), nullable=True)
+
+class ConversationAction(Base):
+    __tablename__ = "conversation_actions"
+    id = Column(Integer, primary_key=True)
+    message_id = Column(Integer, ForeignKey("conversation_messages.id"), nullable=False, index=True)
+    kind = Column(String(20), nullable=False)
+    title = Column(String(160), nullable=False)
+    payload = Column(JSON, nullable=False)
+    state = Column(String(20), nullable=False)
+    result = Column(JSON, nullable=True)
+    initiated_by = Column(String(40), nullable=True)
+
+class PersonalFact(Base):
+    __tablename__ = "personal_facts"
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    category = Column(String(30), nullable=False)
+    content = Column(Text, nullable=False)
+    certainty = Column(String(20), nullable=False)
+    areas = Column(JSON, nullable=False)
+    source = Column(String(120), nullable=True)
+    fingerprint = Column(String(64), nullable=False)
+    revision = Column(Integer, nullable=False, default=1)
+    archived_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    __table_args__ = (UniqueConstraint("user_id", "category", "fingerprint"),)
+
+class PersonalGoal(Base):
+    __tablename__ = "personal_goals"
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    objective = Column(Text, nullable=False)
+    reason = Column(Text, nullable=False)
+    areas = Column(JSON, nullable=False)
+    deadline = Column(Date, nullable=True)
+    priority = Column(Integer, nullable=False)
+    status = Column(String(20), nullable=False)
+    progress_mode = Column(String(20), nullable=False)
+    target_value = Column(Float, nullable=False)
+    unit = Column(String(20), nullable=False)
+    manual_progress = Column(Float, nullable=False)
+    milestones = Column(JSON, nullable=False)
+    links = Column(JSON, nullable=False)
+    fingerprint = Column(String(64), nullable=False)
+    revision = Column(Integer, nullable=False, default=1)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    __table_args__ = (UniqueConstraint("user_id", "fingerprint"),)
+
+class PersonalChange(Base):
+    __tablename__ = "personal_changes"
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    kind = Column(String(20), nullable=False)
+    operation = Column(String(20), nullable=False)
+    record_id = Column(Integer, nullable=True)
+    base_revision = Column(Integer, nullable=True)
+    values = Column(JSON, nullable=False)
+    previous = Column(JSON, nullable=True)
+    source = Column(String(120), nullable=False)
+    state = Column(String(20), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    decided_at = Column(DateTime(timezone=True), nullable=True)
+
+class ConversationMemory(Base):
+    __tablename__ = "conversation_memories"
+    conversation_id = Column(Integer, ForeignKey("conversations.id"), primary_key=True)
+    state = Column(JSON, nullable=False)
+    revision = Column(Integer, nullable=False, default=1)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+class Automation(Base):
+    __tablename__ = "automations"
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    name = Column(String(120), nullable=False)
+    kind = Column(String(24), nullable=False)
+    permission = Column(String(20), nullable=False)
+    enabled = Column(Boolean, nullable=False, default=False)
+    config = Column(JSON, nullable=False)
+    state = Column(JSON, nullable=False, default=dict)
+    revision = Column(Integer, nullable=False, default=1)
+    next_run_at = Column(DateTime(timezone=True), nullable=True, index=True)
+    lease_until = Column(DateTime(timezone=True), nullable=True)
+    lease_token = Column(String(36), nullable=True)
+    failures = Column(Integer, nullable=False, default=0)
+    last_error = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+class AutomationRun(Base):
+    __tablename__ = "automation_runs"
+    id = Column(Integer, primary_key=True)
+    automation_id = Column(Integer, ForeignKey("automations.id"), nullable=False, index=True)
+    scheduled_at = Column(DateTime(timezone=True), nullable=False)
+    finished_at = Column(DateTime(timezone=True), nullable=False)
+    notification_count = Column(Integer, nullable=False)
+    __table_args__ = (UniqueConstraint("automation_id", "scheduled_at"),)
+
+class AutomationNotice(Base):
+    __tablename__ = "automation_notices"
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    automation_id = Column(Integer, ForeignKey("automations.id"), nullable=False, index=True)
+    fingerprint = Column(String(64), nullable=False)
+    title = Column(String(160), nullable=False)
+    explanation = Column(Text, nullable=False)
+    evidence = Column(JSON, nullable=False)
+    recommendation = Column(Text, nullable=True)
+    proposal = Column(JSON, nullable=True)
+    state = Column(String(20), nullable=False, default="unread")
+    task_id = Column(Integer, ForeignKey("planning_tasks.id"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    __table_args__ = (UniqueConstraint("automation_id", "fingerprint"),)
+
+class ProgressProfile(Base):
+    __tablename__ = "progress_profiles"
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    enabled = Column(Boolean, nullable=False, default=False)
+    timezone = Column(String(100), nullable=False)
+    periods = Column(JSON, nullable=False, default=list)
+
+class ProgressCredit(Base):
+    __tablename__ = "progress_credits"
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    source_key = Column(String(200), nullable=False)
+    area = Column(String(24), nullable=False)
+    day = Column(Date, nullable=False)
+    xp = Column(Integer, nullable=False)
+    active = Column(Boolean, nullable=False)
+    explanation = Column(String(255), nullable=False)
+    __table_args__ = (UniqueConstraint("user_id", "source_key"),)
+
+class WeeklyChallengeSet(Base):
+    __tablename__ = "weekly_challenge_sets"
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    week = Column(Date, nullable=False)
+    provider = Column(String(40), nullable=False)
+    challenges = Column(JSON, nullable=False)
+    accepted = Column(JSON, nullable=False, default=dict)
+    __table_args__ = (UniqueConstraint("user_id", "week"),)
+
+
+class ActivityAudit(Base):
+    __tablename__ = "activity_audits"
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    actor = Column(String(40), nullable=False)
+    source = Column(String(40), nullable=False)
+    action = Column(String(40), nullable=False)
+    resource = Column(String(80), nullable=False)
+    record_id = Column(String(80), nullable=False)
+    reason = Column(Text, nullable=False)
+    before = Column(JSON)
+    after = Column(JSON)
+    reversible = Column(Boolean, nullable=False, default=False)
+    reverted_at = Column(DateTime(timezone=True))
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class WorkspaceNote(Base):
+    __tablename__ = "workspace_notes"
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    title = Column(String(255), nullable=False)
+    body = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    archived_at = Column(DateTime(timezone=True))
+
+
+class NotificationPreference(Base):
+    __tablename__ = "notification_preferences"
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    source_key = Column(String(120), nullable=False)
+    state = Column(String(20), nullable=False)
+    snoozed_until = Column(DateTime(timezone=True))
+    __table_args__ = (UniqueConstraint("user_id", "source_key"),)
+
+
+class DashboardLayout(Base):
+    __tablename__ = "dashboard_layouts"
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    widgets = Column(JSON, nullable=False)
+    revision = Column(Integer, nullable=False, default=1)
+
+
+class WorkItem(Base):
+    __tablename__ = "work_items"
+    id = Column(String(36), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    operation = Column(String(60), nullable=False)
+    target_id = Column(Integer)
+    payload = Column(JSON, nullable=False)
+    upload_id = Column(String(36))
+    state = Column(String(20), nullable=False, index=True)
+    result = Column(JSON)
+    error = Column(Text)
+    lease_until = Column(DateTime(timezone=True))
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    finished_at = Column(DateTime(timezone=True))
+
+
+class StagedUpload(Base):
+    __tablename__ = "staged_uploads"
+    id = Column(String(36), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    filename = Column(String(255), nullable=False)
+    size = Column(Integer, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class UploadPart(Base):
+    __tablename__ = "upload_parts"
+    upload_id = Column(String(36), ForeignKey("staged_uploads.id"), primary_key=True)
+    part = Column(Integer, primary_key=True)
+    content = Column(LargeBinary, nullable=False)

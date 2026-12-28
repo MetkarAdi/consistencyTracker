@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.db import SessionLocal
 from app.models import MODELS, SPECS, RecordRevision
+from app.activity_audit import capture, log_change, SAFE_RESOURCES
 
 router = APIRouter(prefix="/records")
 
@@ -61,13 +62,20 @@ def serialize(row):
     return {column.key: getattr(row, column.key) for column in row.__table__.columns}
 
 
-def snapshot(db, table, row, action):
+def snapshot(db, table, row, action, *, before=None, actor="user", source="records", reason=None, audit=True):
     data = serialize(row)
     for key, value in data.items():
         if isinstance(value, (date, datetime)):
             data[key] = value.isoformat()
     db.add(RecordRevision(user_id=getattr(row, "user_id", row.id if table == "users" else None),
                           resource=table, record_id=row.id, action=action, snapshot=data))
+    if audit:
+        user = getattr(row, "user_id", None)
+        after = capture(row)
+        reversible = table in SAFE_RESOURCES and (action == "create" or
+                     (action in ("update", "archive") and before is not None))
+        log_change(db, user, actor, source, action, table, row.id,
+                   reason or f"{action.capitalize()} {table.replace('_', ' ')}", before, after, reversible)
 
 
 def commit(db):
@@ -145,9 +153,10 @@ def register(table):
             create_type.model_validate({**combined, **({"user_id": row.user_id} if table != "users" else {})})
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
+        before = capture(row)
         for key, value in values.items():
             setattr(row, key, value)
-        snapshot(db, table, row, "update")
+        snapshot(db, table, row, "update", before=before)
         commit(db)
         return serialize(row)
 
@@ -155,8 +164,9 @@ def register(table):
         row = find(db, model, record_id)
         assert_editable(db, table, row)
         if row.archived_at is None:
+            before = capture(row)
             row.archived_at = datetime.now(timezone.utc)
-            snapshot(db, table, row, "archive")
+            snapshot(db, table, row, "archive", before=before)
             commit(db)
         return serialize(row)
 

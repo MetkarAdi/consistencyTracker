@@ -101,6 +101,9 @@ def approve(id: int, body: Decision, db: Session = Depends(session)):
         raise HTTPException(422, str(exc)) from exc
     row.state = "approved"
     row.approved_at = datetime.now(timezone.utc)
+    from app.activity_audit import log_change
+    log_change(db, body.user_id, "user", "planner", "approve", "schedule_versions", row.id,
+               "Approved schedule", {"state": "draft"}, {"state": "approved"})
     db.commit()
     return view(row)
 
@@ -122,6 +125,10 @@ def actual(body: Actual, db: Session = Depends(session)):
         raise HTTPException(422, "Actual activity must refer to an approved scheduled item")
     entry = ScheduleActual(**body.model_dump())
     db.add(entry)
+    db.flush()
+    from app.activity_audit import log_change
+    log_change(db, body.user_id, "user", "planner", "create", "schedule_actuals", entry.id,
+               "Recorded scheduled activity", None, body.model_dump(mode="json"))
     db.commit()
     return {"id": entry.id}
 

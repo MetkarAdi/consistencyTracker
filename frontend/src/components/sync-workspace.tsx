@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useWorkspace, localDate } from "@/lib/analytics-api";
 import { Activity, Reminder, LocalEntity, list, queue, status, sync, resolveConflict, cachedTopics } from "@/lib/offline";
 import { enableNotifications } from "@/components/pwa-status";
+import { RefreshCw, ListPlus, Bell, History } from "lucide-react";
 
 const field = "ui-field";
 const btn = "ui-button";
@@ -84,11 +85,12 @@ export function SyncWorkspace() {
     setWeekdays(r.weekdays); setDate(r.date || ""); setEnabled(r.enabled);
   }
   return <div className="space-y-4">
-    <header className="page-heading"><p className="eyebrow mb-2">System</p>
+    <header className="page-heading workspace-heading"><div className="workspace-heading-main">
+      <span className="workspace-symbol"><ListPlus size={25} strokeWidth={1.6}/></span><div><p className="eyebrow mb-2">System</p>
       <h1 className="display-title">Activity & reminders</h1>
-      <p className="mt-2 text-muted">Log your work and manage reminders across devices.</p>
+      <p className="mt-2 text-muted">Log your work and manage reminders across devices.</p></div></div>
     </header>
-    <section className={panel}><h2 className="text-lg font-semibold">Cloud synchronization</h2>
+    <section className={panel}><h2 className="section-title"><RefreshCw size={18}/> Cloud synchronization</h2>
       <p>{counts.pending} queued · {counts.conflicts} conflicts · {online ? "Online" : "Offline"}</p>
       <button className={btn} onClick={() => void action(async () => { await sync(Number(user),true); setMessage("Sync attempted."); })}>Sync now</button>
       {entities.filter(e => e.conflict).map(e => <div key={e.entity_id} className="rounded-lg border border-warning p-3">
@@ -99,7 +101,7 @@ export function SyncWorkspace() {
         <button className={btn} onClick={() => void action(async () => { await resolveConflict(Number(user),e.entity_id,false); setMessage("Cloud version retained."); })}>Use cloud</button>
       </div>)}
     </section>
-    <section id="log-activity" className={panel}><h2 className="text-lg font-semibold">Log activity</h2>
+    <section id="log-activity" className={panel}><h2 className="section-title"><ListPlus size={18}/> Log activity</h2>
       <div className="field-grid">
         <label>Area <select className={field} value={area} onChange={e => setArea(e.target.value as Activity["area"])}>
           {["office","university","fitness","personal"].map(x => <option key={x}>{x}</option>)}</select></label>
@@ -113,7 +115,7 @@ export function SyncWorkspace() {
       <label className="block">Note <textarea className={field + " block w-full"} maxLength={1000} value={note} onChange={e => setNote(e.target.value)}/></label>
       <button className={btn + " primary-action"} onClick={saveActivity}>Save activity</button>
     </section>
-    <section className={panel}><h2 className="text-lg font-semibold">Reminders</h2>
+    <section className={panel}><h2 className="section-title"><Bell size={18}/> Reminders</h2>
       <p className="text-sm text-muted">Reminders are checked while the app is open. They may be delayed when the browser is suspended.</p>
       <button className={btn} onClick={() => void enableNotifications().then(() => setMessage("Notifications enabled.")).catch(e => setMessage(String(e)))}>Enable notifications</button>
       <div className="field-grid">
@@ -135,7 +137,7 @@ export function SyncWorkspace() {
           <button className={btn} onClick={() => editReminder(e)}>Edit</button></div>;
       })}
     </section>
-    <section className={panel}><h2 className="text-lg font-semibold">Recent activity</h2>
+    <section className={panel}><h2 className="section-title"><History size={18}/> Recent activity</h2>
       {entities.filter(e => e.kind === "activity").sort((a,b) => (b.payload as Activity).day.localeCompare((a.payload as Activity).day)).slice(0,20).map(e => {
         const a = e.payload as Activity;
         return <p key={e.entity_id} className="text-sm">{a.day} · {a.area} · {a.minutes} min {e.pending && "· Queued"}</p>;

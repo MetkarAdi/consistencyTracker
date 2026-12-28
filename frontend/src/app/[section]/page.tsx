@@ -4,6 +4,8 @@ import { ScheduleWorkspace } from "@/components/schedule-workspace";
 import { PlanningWorkspace } from "@/components/planning-workspace";
 import { DocumentReview } from "@/components/document-review";
 import { RecordEditor } from "@/components/record-editor";
+import { BriefcaseBusiness, GraduationCap, Activity, CalendarDays, Settings2 } from "lucide-react";
+const sectionIcons = { office: BriefcaseBusiness, university: GraduationCap, fitness: Activity, planner: CalendarDays, settings: Settings2 };
 const sections: Record<string, string> = {
   office: "Projects, tasks and work activity.",
   university: "Subjects, study progress and exam preparation.",
@@ -24,10 +26,12 @@ export default async function Section({ params }: { params: Promise<{ section: s
   const { section } = await params;
   if (!(section in sections)) notFound();
   if (section === "analytics") return <AnalyticsWorkspace/>;
-  return <><header className="page-heading">
-    <p className="eyebrow mb-2">Workspace</p>
-    <h1 className="display-title capitalize">{section}</h1>
-    <p className="mt-2 text-muted">{sections[section]}</p>
+  const Icon = sectionIcons[section as keyof typeof sectionIcons];
+  return <div className={"workspace-page category-" + section}><header className="page-heading workspace-heading">
+    <div className="workspace-heading-main"><span className="workspace-symbol"><Icon size={25} strokeWidth={1.6} aria-hidden/></span>
+    <div><p className="eyebrow mb-2">Workspace</p>
+    <h1 className="display-title">{section[0].toUpperCase() + section.slice(1)}</h1>
+    <p className="mt-2 text-muted">{sections[section]}</p></div></div>
     <nav aria-label="Page sections" className="section-tabs">{shortcuts[section]?.map(item =>
       <a key={item.href} href={item.href}>{item.label}</a>)}</nav>
     </header>
@@ -35,5 +39,5 @@ export default async function Section({ params }: { params: Promise<{ section: s
     {section === "university" && <PlanningWorkspace kind="academic"/>}
     {section === "fitness" && <PlanningWorkspace kind="fitness"/>}
     {section === "planner" && <ScheduleWorkspace/>}
-    <RecordEditor section={section}/></>;
+    <RecordEditor section={section}/></div>;
 }

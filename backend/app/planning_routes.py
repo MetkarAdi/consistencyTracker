@@ -215,6 +215,9 @@ def approve(version_id: int, body: ApprovalRequest, db: Session = Depends(sessio
     validate(row.kind, row.proposal, row.limits, context(db, body.user_id, row.kind))
     row.state = "approved"
     row.approved_at = datetime.now(timezone.utc)
+    from app.activity_audit import log_change
+    log_change(db, body.user_id, "user", "planning", "approve", "planning_versions", row.id,
+               f"Approved {row.kind} plan", {"state": "draft"}, {"state": "approved"})
     db.commit()
     return view(row)
 
@@ -226,6 +229,10 @@ def academic_event(body: LearningEvent, db: Session = Depends(session)):
         raise HTTPException(404, "Topic not found")
     row = PlanningEvent(user_id=body.user_id, kind="academic", payload=body.model_dump(mode="json"))
     db.add(row)
+    db.flush()
+    from app.activity_audit import log_change
+    log_change(db, body.user_id, "user", "planning", "create", "planning_events", row.id,
+               "Recorded academic progress", None, row.payload)
     db.commit()
     return {"id": row.id}
 
@@ -241,6 +248,10 @@ def fitness_event(body: TrainingEvent, db: Session = Depends(session)):
         raise HTTPException(422, "Duplicate set numbers")
     row = PlanningEvent(user_id=body.user_id, kind="fitness", payload=body.model_dump(mode="json"))
     db.add(row)
+    db.flush()
+    from app.activity_audit import log_change
+    log_change(db, body.user_id, "user", "planning", "create", "planning_events", row.id,
+               "Recorded fitness progress", None, row.payload)
     db.commit()
     return {"id": row.id}
 

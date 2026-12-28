@@ -1,0 +1,35 @@
+import { expect, test } from "@playwright/test";
+
+test("personal facts and goals require review and remain editable", async ({ page }, testInfo) => {
+  const fact = "Prefer morning study " + testInfo.project.name;
+  const goal = "Improve study consistency " + testInfo.project.name;
+  await page.goto("/context");
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByLabel("Information", { exact: true }).fill(fact);
+  await page.getByLabel("Certainty").selectOption("confirmed");
+  await page.getByRole("button", { name: "Review change" }).click();
+  await page.getByLabel("I reviewed this change").check();
+  await expect(page.getByRole("button", { name: "Approve", exact: true })).toBeDisabled();
+  await page.getByLabel("Confirm as a fact").check();
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await page.getByRole("button", { name: "Facts", exact: true }).click();
+  await expect(page.getByText(fact, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Goals", exact: true }).click();
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByLabel("Objective").fill(goal);
+  await page.getByLabel("Reason").fill("Build a routine");
+  await page.getByRole("button", { name: "Add milestone" }).click();
+  await page.getByLabel("Milestone title").fill("Complete first week");
+  await page.getByRole("button", { name: "Review change" }).click();
+  await page.getByLabel("I reviewed this change").check();
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await page.getByRole("button", { name: "Goals", exact: true }).click();
+  const row = page.locator("article").filter({ hasText: goal });
+  await row.getByRole("button", { name: "Edit" }).click();
+  await page.getByLabel("Complete", { exact: true }).check();
+  await page.getByRole("button", { name: "Review change" }).click();
+  await page.getByLabel("I reviewed this change").check();
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await page.getByRole("button", { name: "Goals", exact: true }).click();
+  await expect(row.getByText(/100%/)).toBeVisible();
+});

@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import "./fonts.css";
 import "./globals.css";
+import "./design-system.css";
+import "./conversation.css";
 import { Shell } from "@/components/shell";
 export const metadata: Metadata = {
   title: "Consistency OS",

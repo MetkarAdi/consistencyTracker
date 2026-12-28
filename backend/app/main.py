@@ -9,7 +9,14 @@ from app.analytics_routes import router as analytics_router
 from app.schedule_routes import router as schedule_router
 from app.planning_routes import router as planning_router
 from app.document_routes import router as document_router
+from app.conversation_routes import router as conversation_router
 from app.ai import Task, generate
+from app.orchestration import agent_catalog
+from app.personal_context_routes import router as personal_context_router
+from app.automation_routes import router as automation_router
+from app.progression_routes import router as progression_router
+from app.workspace_centre import router as workspace_centre_router
+from app.work_queue import router as work_queue_router
 from pydantic import Field
 
 app = FastAPI(title="Consistency OS", version="0.1.0")
@@ -19,6 +26,16 @@ app.include_router(analytics_router)
 app.include_router(schedule_router)
 app.include_router(planning_router)
 app.include_router(document_router)
+app.include_router(conversation_router)
+app.include_router(personal_context_router)
+app.include_router(automation_router)
+app.include_router(progression_router)
+app.include_router(workspace_centre_router)
+app.include_router(work_queue_router)
+
+@app.get("/ai/agents")
+def agents():
+    return agent_catalog()
 
 
 class ProposalRequest(BaseModel):

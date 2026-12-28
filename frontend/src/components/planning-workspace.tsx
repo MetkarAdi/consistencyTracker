@@ -1,6 +1,8 @@
 "use client";
 import { WORKSPACE_USER_ID } from "@/lib/analytics-api";
+import { runWork } from "@/lib/work-queue";
 import { useCallback, useEffect, useState } from "react";
+import { BookOpen, Dumbbell, History, ListChecks, Sparkles } from "lucide-react";
 
 type Row = { id: number; name?: string; title?: string };
 type Version = { id: number; parent_id: number | null; state: string; proposal: Record<string, unknown> };
@@ -105,7 +107,7 @@ export function PlanningWorkspace({ kind }: { kind: "academic" | "fitness" }) {
         body.study = { minutes_by_day: map };
       } else body.fitness = { days: trainingDays, allowed_exercise_ids: allowed,
         max_minutes: Number(minutes), experience, goals, preferences, restrictions_reviewed: reviewed };
-      const v = await api("/planning/generate", body) as Version;
+      const v = await runWork<Version>("planning.generate", Number(WORKSPACE_USER_ID), body);
       await load(); selectVersion(v); setMessage("Draft generated. Review before approval.");
     });
   }
@@ -136,22 +138,27 @@ export function PlanningWorkspace({ kind }: { kind: "academic" | "fitness" }) {
     });
   }
   return <section id="planning" className="ui-panel mt-6 space-y-5 form-stack">
-    <h2 className="text-xl font-semibold">{academic ? "Study" : "Fitness"} planning</h2>
+    <h2 className="section-title">{academic ? <BookOpen size={19}/> : <Dumbbell size={19}/>} {academic ? "Study" : "Fitness"} planning</h2>
     <div className="inset-panel space-y-4">
-      <h3 className="font-semibold">Generate a draft</h3>
+      <h3 className="section-title"><Sparkles size={17}/> Generate a draft</h3>
       {academic ? <div className="field-grid">
         <label>Start <input className={field} type="date" value={start} onChange={e => setStart(e.target.value)}/></label>
         <label>Days <input className={field} type="number" min="1" max="31" value={days} onChange={e => setDays(e.target.value)}/></label>
-      </div> : <div className="field-grid">
+      </div> : <div className="fitness-inputs">
+        <div className="field-grid">
         <label>Goals <input className={field} value={goals} onChange={e => setGoals(e.target.value)}/></label>
         <label>Experience <select className={field} value={experience} onChange={e => setExperience(e.target.value)}>
           {["beginner","intermediate","advanced"].map(x => <option key={x}>{x}</option>)}</select></label>
         <label>Preferences <input className={field} value={preferences} onChange={e => setPreferences(e.target.value)}/></label>
         <label className="block">Training dates (comma separated) <input className={field} value={trainingDays.join(",")}
           onChange={e => setTrainingDays(e.target.value.split(","))}/></label>
+        </div>
         <p className="text-sm">Select exercises you have reviewed for your equipment and restrictions.</p>
+        <div className="exercise-options">
         {rows.map(r => <label key={r.id} className="mr-3 text-sm"><input type="checkbox" checked={allowed.includes(r.id)}
           onChange={e => setAllowed(e.target.checked ? [...allowed, r.id] : allowed.filter(id => id !== r.id))}/> {r.name}</label>)}
+        {!rows.length && <span className="text-sm text-muted">Add exercises in Fitness records to select them here.</span>}
+        </div>
         <label className="block text-sm"><input type="checkbox" checked={reviewed} onChange={e => setReviewed(e.target.checked)}/> I reviewed restrictions and permitted exercises</label>
       </div>}
       <label className="block text-sm">{academic ? "Available minutes per day" : "Maximum minutes per workout"} <input className={field} type="number" value={minutes} onChange={e => setMinutes(e.target.value)}/></label>
@@ -159,7 +166,7 @@ export function PlanningWorkspace({ kind }: { kind: "academic" | "fitness" }) {
         {selected ? "Generate adaptation from selected version" : "Generate proposal"}</button>
     </div>
     <div className="space-y-2">
-      <h3 className="font-semibold">Version history</h3>
+      <h3 className="section-title"><History size={17}/> Version history</h3>
       {versions.map(v => <button key={v.id} className={btn + " mr-2"} onClick={() => selectVersion(v)}>#{v.id} {v.state}</button>)}
       {selected && <div className="space-y-2">
         <p className="text-sm">Version #{selected.id} · {selected.state} · Parent {selected.parent_id ?? "none"}</p>
@@ -174,7 +181,7 @@ export function PlanningWorkspace({ kind }: { kind: "academic" | "fitness" }) {
       </div>}
     </div>
     <div id="record-progress" className="section-rule space-y-3">
-      <h3 className="text-lg font-semibold">Record actual progress</h3>
+      <h3 className="section-title"><ListChecks size={18}/> Record actual progress</h3>
       <label>Date <input className={field} type="date" value={eventDay} onChange={e => setEventDay(e.target.value)}/></label>
       {academic ? <>
         <label className="block">Topic <select aria-label="Topic" className={field} value={item} onChange={e => setItem(e.target.value)}>

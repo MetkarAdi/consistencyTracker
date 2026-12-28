@@ -47,10 +47,11 @@ test("record study and workout progress", async ({ page, request }) => {
 test("review an extracted document before saving", async ({ page }) => {
   const content = Buffer.from("Physics syllabus " + randomUUID());
   const fingerprint = createHash("sha256").update(content).digest("hex");
-  await page.route("**/api/backend/documents/extract", route => route.fulfill({
-    json: { filename: "syllabus.txt", fingerprint, document: { subjects: [
+  await page.route("**/api/backend/jobs", route => route.fulfill({
+    status: 202, json: { id: route.request().postDataJSON().id, state: "succeeded", result: {
+      filename: "syllabus.txt", fingerprint, document: { subjects: [
       { label: "Physics", marks: null, weightage: null, topics: [], units: [], exams: [] }
-    ] } }
+    ] } } }
   }));
   await page.goto("/university#document-import");
   await page.locator('input[type="file"]').setInputFiles({ name: "syllabus.txt", mimeType: "text/plain", buffer: content });
@@ -76,7 +77,9 @@ test("generate and approve a schedule draft", async ({ page }) => {
 
 test("review a generated study proposal before activation", async ({ page }) => {
   const draft = { id: 123, parent_id: null, state: "draft", proposal: { explanation: "Study in short sessions", blocks: [] } };
-  await page.route("**/api/backend/planning/generate", route => route.fulfill({ json: draft }));
+  await page.route("**/api/backend/jobs", route => route.fulfill({
+    status: 202, json: { id: route.request().postDataJSON().id, state: "succeeded", result: draft }
+  }));
   await page.route("**/api/backend/planning/versions/123/approve", route =>
     route.fulfill({ json: { ...draft, state: "approved" } }));
   await page.goto("/university#planning");
