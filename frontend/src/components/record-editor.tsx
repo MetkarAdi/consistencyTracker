@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "@/lib/api-client";
 import { useCallback, useEffect, useState } from "react";
 import { WORKSPACE_USER_ID } from "@/lib/analytics-api";
 import { Button } from "@/components/ui/button";
@@ -18,9 +19,7 @@ const groups: Record<string, string[]> = {
 const label = (s: string) => s.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase());
 const endpoint = "/api/backend/records";
 async function request(path: string, method = "GET", body?: object) {
-  const response = await fetch(endpoint + path, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
-  if (!response.ok) throw new Error(`Request failed (${response.status}): ${await response.text()}`);
-  return response.json();
+  return apiFetch(endpoint + path, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
 }
 export function RecordEditor({ section }: { section: string }) {
   const resources = groups[section] ?? [];

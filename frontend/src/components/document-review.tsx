@@ -3,6 +3,7 @@ import { WORKSPACE_USER_ID } from "@/lib/analytics-api";
 import { useEffect, useState } from "react";
 import { FileUp } from "lucide-react";
 import { runWork, uploadForWork, waitWork } from "@/lib/work-queue";
+import { apiFetch } from "@/lib/api-client";
 
 type Item = { label: string; marks: number | null; weightage: string | null };
 type Exam = Item & { date: string | null };
@@ -74,11 +75,9 @@ export function DocumentReview() {
       if (storeOriginal && uploadId) {
         result = await runWork("documents.approve_original", Number(user), approval, { uploadId });
       } else {
-        const response = await fetch("/api/backend/documents/approve", {
+        result = await apiFetch("/api/backend/documents/approve", {
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(approval)
         });
-        result = await response.json();
-        if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "Validation failed.");
       }
       setReview(null); setApproved(false);
       try { localStorage.removeItem(recoveryKey); } catch {}

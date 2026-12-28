@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "@/lib/api-client";
 import { WORKSPACE_USER_ID } from "@/lib/analytics-api";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarDays } from "lucide-react";
@@ -32,12 +33,9 @@ function initial() {
       priority: 3, required: true }], movable_fixed_ids: [], daily_flexible_minutes: 360, ai_advice: false };
 }
 async function api(path: string, body?: object) {
-  const r = await fetch("/api/backend/schedules" + path, body ? {
+  return apiFetch("/api/backend/schedules" + path, body ? {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
   } : { cache: "no-store" });
-  const result = await r.json();
-  if (!r.ok) throw new Error(typeof result.detail === "string" ? result.detail : JSON.stringify(result.detail));
-  return result;
 }
 export function ScheduleWorkspace() {
   const user = WORKSPACE_USER_ID;

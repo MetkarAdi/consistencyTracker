@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "@/lib/api-client";
 import { useCallback, useEffect, useState } from "react";
 import { Bell, Clock, Plus, Pause, Play, Settings2, Check, X, Activity, History, ShieldCheck } from "lucide-react";
 import { WORKSPACE_USER_ID } from "@/lib/analytics-api";
@@ -23,11 +24,8 @@ const initial = (kind: Kind): Config => ({ timezone: Intl.DateTimeFormat().resol
   hour: kind === "evening" ? 20 : 8, minute: 0, weekday: 6, interval_minutes: 60, checks: [...checks],
   deadline_days: 3, neglect_days: 7, stall_days: 14, workload_minutes: 360 });
 async function api(path: string, method = "GET", body?: object) {
-  const r = await fetch("/api/backend/automations" + path, { method, cache: "no-store",
+  return apiFetch("/api/backend/automations" + path, { method, cache: "no-store",
     headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
-  const data = await r.json();
-  if (!r.ok) throw Error(typeof data.detail === "string" ? data.detail : "Check the supplied settings.");
-  return data;
 }
 const stamp = (s: string | null) => s ? new Date(s.endsWith("Z") || /[+-]\d\d:\d\d$/.test(s) ? s : s + "Z").toLocaleString() : "Paused";
 function pretty(s: string) { return s[0].toUpperCase() + s.slice(1); }

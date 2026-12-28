@@ -6,6 +6,8 @@ import { Activity, BarChart3, CalendarDays, GraduationCap, LayoutDashboard, Brie
 import { PwaStatus } from "@/components/pwa-status";
 import { WorkspaceTools } from "@/components/workspace-tools";
 import { openQuickAdd } from "@/lib/workspace-api";
+import { apiFetch } from "@/lib/api-client";
+import { ErrorNotifications } from "@/components/error-notifications";
 
 const nav = [
   { label: "Conversation", href: "/", icon: MessagesSquare },
@@ -32,8 +34,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [toolsReady, setToolsReady] = useState(false);
   useEffect(() => { setToolsReady(true); }, []);
   useEffect(() => {
-    const refresh = () => { void fetch("/api/backend/workspace/notifications?user_id=1", { cache: "no-store" })
-      .then(r => r.ok ? r.json() : []).then((items: { state: string }[]) =>
+    const refresh = () => { void apiFetch<{ state: string }[]>("/api/backend/workspace/notifications?user_id=1", { cache: "no-store" })
+      .then((items: { state: string }[]) =>
         setUnread(items.filter(n => n.state === "unread").length)).catch(() => {}); };
     refresh();
     const timer = setInterval(refresh, 60000);
@@ -108,5 +110,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </button>
     </nav>
     <WorkspaceTools/>
+    <ErrorNotifications/>
   </div>;
 }

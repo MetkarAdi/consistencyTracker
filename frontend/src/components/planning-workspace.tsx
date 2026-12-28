@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "@/lib/api-client";
 import { WORKSPACE_USER_ID } from "@/lib/analytics-api";
 import { runWork } from "@/lib/work-queue";
 import { useCallback, useEffect, useState } from "react";
@@ -39,12 +40,9 @@ function day(offset: number) {
   return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
 }
 async function api(path: string, body?: object) {
-  const response = await fetch("/api/backend" + path, body ? {
+  return apiFetch("/api/backend" + path, body ? {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
   } : { cache: "no-store" });
-  const result = await response.json();
-  if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "Validation failed.");
-  return result;
 }
 export function PlanningWorkspace({ kind }: { kind: "academic" | "fitness" }) {
   const academic = kind === "academic";

@@ -13,6 +13,7 @@ from app.db import SessionLocal
 from app.models import Automation, AutomationRun, AutomationNotice
 from app.automation import UTC, AutomationConfig, detect, next_time
 from app.work_queue import run_one, cleanup_uploads
+from app.request_errors import configure_logging
 
 log = logging.getLogger(__name__)
 
@@ -75,6 +76,7 @@ def main():
     args = parser.parse_args()
     handler = RotatingFileHandler(args.log_file, maxBytes=5_000_000, backupCount=3, encoding="utf-8") if args.log_file else logging.StreamHandler()
     logging.basicConfig(level=logging.INFO, handlers=[handler], format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    configure_logging()
     stop = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())

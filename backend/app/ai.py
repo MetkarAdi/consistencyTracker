@@ -1,5 +1,6 @@
 """Structured AI proposals. This module never writes domain records."""
 import json
+import logging
 import time
 from dataclasses import dataclass, replace
 from typing import Literal
@@ -210,22 +211,28 @@ def available_providers():
     return {p for p, key in (("groq", settings.groq_api_key), ("gemini", settings.gemini_api_key)) if key}
 
 
+def provider_json(response):
+    response.raise_for_status()
+    content_type = response.headers.get("content-type", "").lower()
+    if "application/json" not in content_type and "+json" not in content_type:
+        raise ValueError("AI provider returned a non-JSON response")
+    return response.json()
+
+
 def invoke(model: Model, prompt: str, schema: dict):
     if model.provider == "groq":
         response = httpx.post("https://api.groq.com/openai/v1/chat/completions",
             headers={"Authorization": "Bearer " + get_settings().groq_api_key},
             json={"model": model.name, "messages": [{"role": "user", "content": prompt}],
                   "response_format": {"type": "json_object"}}, timeout=45)
-        response.raise_for_status()
-        data = response.json()
+        data = provider_json(response)
         return data["choices"][0]["message"]["content"], data.get("usage", {})
     response = httpx.post(
         f"https://generativelanguage.googleapis.com/v1beta/models/{model.name}:generateContent",
         headers={"x-goog-api-key": get_settings().gemini_api_key},
         json={"contents": [{"parts": [{"text": prompt}]}],
               "generationConfig": {"responseMimeType": "application/json"}}, timeout=45)
-    response.raise_for_status()
-    data = response.json()
+    data = provider_json(response)
     return data["candidates"][0]["content"]["parts"][0]["text"], data.get("usageMetadata", {})
 
 
@@ -247,7 +254,11 @@ def generate(task: Task, instruction: str, context: dict, transport=invoke, avai
                              "latency_ms": round((time.monotonic() - start) * 1000), "error": None})
             return {"status": "proposed", "proposal": result.model_dump(mode="json"), "attempts": attempts}
         except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+            logging.getLogger(__name__).warning("AI provider attempt failed", exc_info=True,
+                extra={"provider": model.provider, "model": model.name})
             attempts.append({"provider": model.provider, "model": model.name, "usage": {},
                              "latency_ms": round((time.monotonic() - start) * 1000),
                              "error": type(exc).__name__})
+    if not attempts:
+        logging.getLogger(__name__).warning("No compatible AI provider is configured for task %s", task)
     return {"status": "failed", "proposal": None, "attempts": attempts}

@@ -17,9 +17,12 @@ from app.automation_routes import router as automation_router
 from app.progression_routes import router as progression_router
 from app.workspace_centre import router as workspace_centre_router
 from app.work_queue import router as work_queue_router
+from app.request_errors import configure_logging, install_error_handling
 from pydantic import Field
 
 app = FastAPI(title="Consistency OS", version="0.1.0")
+configure_logging()
+install_error_handling(app)
 app.include_router(router)
 app.include_router(sync_router)
 app.include_router(analytics_router)

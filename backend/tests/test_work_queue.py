@@ -63,3 +63,24 @@ def test_conversation_attachment_job_uses_saved_target(client):
     assert result["state"] == "succeeded", result
     thread = client.get(f"/conversations/{conversation}", params={"user_id": user}).json()
     assert thread["attachments"][0]["filename"] == "notes.txt"
+
+
+def test_failed_chat_job_keeps_message_and_supports_retry(client, monkeypatch):
+    from test_conversations import mock_reply
+    user = make_record(client, "users")["id"]
+    conversation = client.post("/conversations", json={"user_id": user}).json()["id"]
+    mock_reply(monkeypatch, lambda *a, **kw: {"status": "failed", "attempts": []})
+    job = client.post("/jobs", json={"user_id": user, "operation": "conversation.send",
+        "target_id": conversation, "payload": {"text": "Plan a study session"}}).json()
+    assert run_one(factory())
+    result = client.get(f"/jobs/{job['id']}", params={"user_id": user}).json()
+    assert result["state"] == "failed" and "Your message was saved" in result["error"]
+    messages = client.get(f"/conversations/{conversation}", params={"user_id": user}).json()["messages"]
+    assert [m["role"] for m in messages] == ["user"]
+    mock_reply(monkeypatch, lambda *a, **kw: {"status": "proposed", "attempts": [], "proposal": {
+        "answer": "Which subject?", "intent": "study", "modules": ["academic"],
+        "fields": [], "questions": ["Which subject?"], "proposals": []}})
+    retry = client.post("/jobs", json={"user_id": user, "operation": "conversation.retry",
+        "target_id": conversation, "payload": {}}).json()
+    assert run_one(factory())
+    assert client.get(f"/jobs/{retry['id']}", params={"user_id": user}).json()["state"] == "succeeded"

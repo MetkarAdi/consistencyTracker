@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "@/lib/api-client";
 import { useCallback, useEffect, useState } from "react";
 import { Brain, Target, Plus, Pencil, Archive, Check, History, Link2, X } from "lucide-react";
 import { WORKSPACE_USER_ID } from "@/lib/analytics-api";
@@ -27,11 +28,8 @@ const fresh = (kind: Editor["kind"]): Editor => ({ kind,
     progress_mode: "milestones", target_value: 100, unit: "sessions", manual_progress: 0, milestones: [], links: [] } });
 const pretty = (s: string) => s.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase());
 async function api(path: string, method = "GET", body?: object) {
-  const r = await fetch("/api/backend/personal-context" + path, { method, cache: "no-store",
+  return apiFetch("/api/backend/personal-context" + path, { method, cache: "no-store",
     headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
-  const result = await r.json();
-  if (!r.ok) throw Error(typeof result.detail === "string" ? result.detail : "Check the supplied details.");
-  return result;
 }
 function AreaPicker({ value, onChange }: { value: Area[]; onChange: (v: Area[]) => void }) {
   return <fieldset className="context-areas"><legend>Relevant areas</legend>{areas.map(a =>

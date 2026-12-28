@@ -4,6 +4,7 @@ import { useWorkspace, localDate } from "@/lib/analytics-api";
 import { Activity, Reminder, LocalEntity, list, queue, status, sync, resolveConflict, cachedTopics } from "@/lib/offline";
 import { enableNotifications } from "@/components/pwa-status";
 import { RefreshCw, ListPlus, Bell, History } from "lucide-react";
+import { apiFetch } from "@/lib/api-client";
 
 const field = "ui-field";
 const btn = "ui-button";
@@ -48,8 +49,8 @@ export function SyncWorkspace() {
       let rows = await cachedTopics(id);
       if (navigator.onLine) {
         try {
-          const r = await fetch("/api/backend/records/topics?user_id=" + id, { cache: "no-store" });
-          if (r.ok) rows = await cachedTopics(id, (await r.json()).map((t: { id: number; name: string }) => ({ id: t.id, name: t.name })));
+          const topics = await apiFetch<{ id: number; name: string }[]>("/api/backend/records/topics?user_id=" + id, { cache: "no-store" });
+          rows = await cachedTopics(id, topics.map(t => ({ id: t.id, name: t.name })));
         } catch { /* Use the last locally cached topic list. */ }
       }
       if (live) setTopics(rows);

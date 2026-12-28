@@ -180,7 +180,7 @@ def run_one(factory=SessionLocal):
 
         async def invoke():
             transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
-            async with httpx.AsyncClient(transport=transport, base_url="http://worker") as client:
+            async with httpx.AsyncClient(transport=transport, base_url="http://worker", headers={"X-Request-ID": id}) as client:
                 if operation == "documents.approve_original":
                     return await client.post(path, data={"approval": json.dumps(payload)},
                                              files={"file": (filename, content)})
@@ -189,10 +189,19 @@ def run_one(factory=SessionLocal):
                                              files={"file": (filename, content)})
                 return await client.post(path, json=payload)
         response = asyncio.run(invoke())
-        try:
-            result = response.json()
-        except ValueError:
-            result = None
+        if not response.is_success:
+            log.warning("Background operation failed", extra={"job_id": id, "status": response.status_code, "endpoint": path})
+        content_type = response.headers.get("content-type", "").lower()
+        result = None
+        if "application/json" in content_type or "+json" in content_type:
+            try:
+                result = response.json()
+            except ValueError:
+                if response.is_success:
+                    raise
+                log.exception("Background operation returned invalid JSON", extra={"job_id": id})
+        if response.is_success and result is None:
+            raise ValueError("Background operation returned an unexpected response")
         with factory.begin() as db:
             row = db.get(WorkItem, id)
             row.state = "succeeded" if response.is_success else "failed"

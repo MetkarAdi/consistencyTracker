@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Search, Plus, X, FileText, ArrowUpRight } from "lucide-react";
 import { workspaceApi, workspaceChanged } from "@/lib/workspace-api";
+import { apiFetch } from "@/lib/api-client";
 
 type Result = { key: string; kind: string; title: string; excerpt: string; href: string };
 type Topic = { id: number; name: string; subject_id: number };
@@ -59,9 +60,8 @@ export function WorkspaceTools() {
   }, [q, mode]);
   useEffect(() => {
     if (mode !== "add" || kind !== "study") return;
-    fetch("/api/backend/records/topics?user_id=1", { cache: "no-store" }).then(r => {
-      if (!r.ok) throw new Error("Unable to load topics"); return r.json();
-    }).then(setTopics).catch(e => setError(e.message));
+    apiFetch<Topic[]>("/api/backend/records/topics?user_id=1", { cache: "no-store" })
+      .then(setTopics).catch(e => setError(e.message));
   }, [mode, kind]);
   const field = (name: string, value: string) => setFields(f => ({ ...f, [name]: value }));
   const input = (name: string, label: string, type = "text", required = true) => <label className="centre-field" key={name}>

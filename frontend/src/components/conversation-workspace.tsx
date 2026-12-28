@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch, ApiError } from "@/lib/api-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ArrowUp, BookOpen, CalendarDays, Check, ChevronDown, ClipboardList, Dumbbell, FileText, History, MessageSquare, Paperclip, Plus, RotateCcw, Sparkles, SquarePen, X, Brain, Target } from "lucide-react";
@@ -31,13 +32,9 @@ const label = (key: string) => key.replaceAll("_", " ").replace(/\b\w/g, c => c.
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 async function request(path: string, method = "GET", body?: object | FormData) {
   const form = body instanceof FormData;
-  const response = await fetch("/api/backend/conversations" + path, { method, cache: "no-store",
+  return apiFetch("/api/backend/conversations" + path, { method, cache: "no-store",
     headers: body && !form ? { "Content-Type": "application/json" } : undefined,
     body: body ? form ? body : JSON.stringify(body) : undefined });
-  if (response.status === 204) return null;
-  const result = await response.json();
-  if (!response.ok) throw Error(typeof result.detail === "string" ? result.detail : "Request failed. Check the supplied fields.");
-  return result;
 }
 
 function ValueEditor({ value, onChange, name, disabled, references }: { value: Json; onChange: (v: Json) => void;
@@ -193,21 +190,23 @@ export function ConversationWorkspace() {
   const input = useRef<HTMLTextAreaElement>(null);
   const upload = useRef<HTMLInputElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
+  const sending = useRef(false);
+  const pendingSubmission = useRef<{ fingerprint: string; id: string } | null>(null);
   const refreshList = useCallback(async () => { setThreads(await request("?user_id=" + user)); }, []);
   const load = useCallback(async (id: number | null) => {
     setError(""); setFailed(false); setFiles([]); setDraft(""); setHistoryOpen(false);
     if (id === null) { setThread(null); return; }
     try {
-      const jobsResponse = await fetch(`/api/backend/jobs?user_id=${user}&target_id=${id}`, { cache: "no-store" });
-      const jobs = jobsResponse.ok ? await jobsResponse.json() as { id: string; state: string; operation: string }[] : [];
-      const active = jobs.find(j => ["conversation.send", "conversation.retry", "conversation.attach"].includes(j.operation) &&
-        ["queued", "running"].includes(j.state));
-      if (active) {
-        setBusy(true);
-        try { await waitWork(active.id, user); }
-        catch (e) { setError(String(e)); }
-        finally { setBusy(false); }
-      }
+      try {
+        const jobs = await apiFetch<{ id: string; state: string; operation: string }[]>(`/api/backend/jobs?user_id=${user}&target_id=${id}`, { cache: "no-store" });
+        const active = jobs.find(j => ["conversation.send", "conversation.retry", "conversation.attach"].includes(j.operation) &&
+          ["queued", "running"].includes(j.state));
+        if (active) {
+          setBusy(true);
+          try { await waitWork(active.id, user); }
+          finally { setBusy(false); }
+        }
+      } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
       const data = await request("/" + id + "?user_id=" + user) as Conversation;
       setThread(data); setFiles(data.attachments.filter(a => a.message_id === null));
       setFailed(data.messages.at(-1)?.role === "user");
@@ -222,9 +221,7 @@ export function ConversationWorkspace() {
   }, [load, refreshList]);
   const refreshReferences = useCallback(async () => {
     const entries = await Promise.all(["topics", "exercises", "office_projects"].map(async resource => {
-      const response = await fetch("/api/backend/records/" + resource + "?user_id=" + user, { cache: "no-store" });
-      if (!response.ok) throw Error("Unable to load reference options");
-      return [resource, await response.json()] as const;
+      return [resource, await apiFetch("/api/backend/records/" + resource + "?user_id=" + user, { cache: "no-store" })] as const;
     }));
     setReferences(Object.fromEntries(entries));
   }, []);
@@ -240,27 +237,40 @@ export function ConversationWorkspace() {
     await refreshList(); return created;
   }
   async function send(retry = false) {
-    if (busy || (!retry && !draft.trim() && !files.length)) return;
+    if (sending.current || busy || (!retry && !draft.trim() && !files.length)) return;
+    sending.current = true;
     setBusy(true); setError("");
     let current = thread;
     try {
       current = await ensureThread();
+      const fingerprint = JSON.stringify([current.id, retry, draft.trim(), files.map(f => f.id)]);
+      if (pendingSubmission.current?.fingerprint !== fingerprint) {
+        pendingSubmission.current = { fingerprint, id: crypto.randomUUID() };
+      }
       const result = await runWork<Conversation>(retry ? "conversation.retry" : "conversation.send", user, retry ?
         { user_id: user, timezone: zone() } : { user_id: user, timezone: zone(),
-          text: draft.trim() || "Review the attached documents.", attachment_ids: files.map(f => f.id) }, { targetId: current.id });
+          text: draft.trim() || "Review the attached documents.", attachment_ids: files.map(f => f.id) },
+          { targetId: current.id, id: pendingSubmission.current.id });
+      pendingSubmission.current = null;
       setThread(result); setDraft(""); setFiles([]); setFailed(false);
       void refreshList().catch(() => {});
       setTimeout(() => bottom.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 50);
     } catch (e) {
-      setError(String(e));
+      if (e instanceof ApiError && (e.kind === "job" || (e.status !== null && e.status >= 400 && e.status < 500))) pendingSubmission.current = null;
+      setError(e instanceof Error ? e.message : String(e));
       if (current) {
         try {
           const updated = await request("/" + current.id + "?user_id=" + user) as Conversation;
           setThread(updated); setFailed(updated.messages.at(-1)?.role === "user");
-          if (updated.messages.at(-1)?.role === "user") { setDraft(""); setFiles([]); }
+          const submittedText = draft.trim() || "Review the attached documents.";
+          const newMessages = updated.messages.slice(current.messages.length);
+          if (!retry && newMessages.some(m => m.role === "user" && m.content === submittedText)) {
+            pendingSubmission.current = null;
+            setDraft(""); setFiles([]);
+          }
         } catch {}
       }
-    } finally { setBusy(false); }
+    } finally { sending.current = false; setBusy(false); }
   }
   async function addFiles(selected: FileList | null) {
     if (!selected?.length) return;

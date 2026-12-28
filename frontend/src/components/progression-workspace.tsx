@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "@/lib/api-client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Award, BookOpen, Dumbbell, BriefcaseBusiness, Target, Trophy, TrendingUp, Sparkles, ArrowRight } from "lucide-react";
@@ -21,11 +22,8 @@ const areas: Area[] = ["academic", "fitness", "office"];
 const info = { academic: { label: "Academic", icon: BookOpen }, fitness: { label: "Fitness", icon: Dumbbell },
   office: { label: "Professional", icon: BriefcaseBusiness } };
 async function api(path: string, method = "GET", body?: object) {
-  const r = await fetch("/api/backend/progression" + path, { method, cache: "no-store",
+  return apiFetch("/api/backend/progression" + path, { method, cache: "no-store",
     headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
-  const data = await r.json();
-  if (!r.ok) throw Error(typeof data.detail === "string" ? data.detail : "Check your progression settings.");
-  return data;
 }
 async function loadProgress(): Promise<Summary> { return api("/refresh", "POST", { user_id }); }
 
